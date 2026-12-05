@@ -348,6 +348,16 @@ h3 {
   width: var(--dot-list-dot);
 }
 
+/* A lead-in such as "Pairs with:" first in the row: no dot after it, and the
+   row's gap is its space to the first item. */
+.dot-list > .dot-list-lead {
+  margin-right: 0;
+}
+
+.dot-list > .dot-list-lead + *::before {
+  content: none;
+}
+
 p {
   margin: 0 0 0.75rem 0;
   line-height: 1.6;

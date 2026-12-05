@@ -451,10 +451,13 @@
   color: var(--color-text);
 }
 
+/* margin-top and margin-bottom, not the shorthand: with a producer the line
+   is a .dot-list, and the shorthand would undo its pull to the left. */
 .bd-producer {
   color: var(--color-text-muted);
   font: var(--text-meta);
-  margin: 0 0 0.5rem 0;
+  margin-top: 0;
+  margin-bottom: 0.5rem;
 }
 
 .bd-country {

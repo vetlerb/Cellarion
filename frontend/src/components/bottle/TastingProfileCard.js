@@ -88,9 +88,9 @@ export default function TastingProfileCard({ wine, onReport }) {
       </div>
 
       {text.foodPairings.length > 0 && (
-        <div className="bd-ai-pairings">
-          <span className="bd-ai-pairings__label">{t('bottleDetail.pairsWith', 'Pairs with')}:</span>
-          {lang ? <span lang={lang}>{text.foodPairings.join('\u00a0· ')}</span> : text.foodPairings.join('\u00a0· ')}
+        <div className="bd-ai-pairings dot-list">
+          <span className="bd-ai-pairings__label dot-list-lead">{t('bottleDetail.pairsWith', 'Pairs with')}:</span>
+          {text.foodPairings.map((dish, i) => <span key={i} lang={lang || undefined}>{dish}</span>)}
         </div>
       )}
 

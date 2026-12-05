@@ -21,7 +21,8 @@ test('a fresh copy: the translated note, flavours and pairings, marked with thei
   const { container } = render(<TastingProfileCard wine={{ aiProfile: { ...ENGLISH, localized: COPY } }} />);
   expect(screen.getByText('Fest und duftig.')).toBeInTheDocument();
   expect(screen.getByText('Teer')).toBeInTheDocument();
-  expect(screen.getByText('Schmorbraten · Trüffel')).toHaveAttribute('lang', 'de');
+  expect(screen.getByText('Schmorbraten')).toHaveAttribute('lang', 'de');
+  expect(screen.getByText('Trüffel')).toHaveAttribute('lang', 'de');
   expect(container.querySelector('.bd-ai-prose')).toHaveAttribute('lang', 'de');
   expect(screen.getByText('Teer').parentElement).toHaveAttribute('lang', 'de');
   expect(screen.queryByText('Firm and fragrant.')).toBeNull();

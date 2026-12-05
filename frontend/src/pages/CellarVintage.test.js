@@ -136,9 +136,11 @@ test('the wine, then the vintage, then the bottles — with the description, and
   expect(vintageTitle.compareDocumentPosition(bottlesTitle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   expect(screen.getByText('Cassis, cedar and violets.')).toBeInTheDocument();
-  expect(screen.getByText('Château Margaux · Margaux · France')).toBeInTheDocument();
-  // A no-break space before each dot, so a wrapped line never starts with one.
-  expect(document.querySelector('.cvb-wine-line').textContent).toBe('Château Margaux\u00a0· Margaux\u00a0· France');
+  // One item per fact in a .dot-list: the dots are drawn by CSS, so no line
+  // starts or ends with one when the line wraps.
+  const wineLine = document.querySelector('.cvb-wine-line');
+  expect(wineLine).toHaveClass('dot-list');
+  expect([...wineLine.children].map(el => el.textContent)).toEqual(['Château Margaux', 'Margaux', 'France']);
   expect(screen.queryByTestId('beta-badge')).toBeNull();
   // The stock line heads the bottle list (no summary box above the page).
   const stock = document.querySelector('.cvb-bottles .cvb-stock');
@@ -167,7 +169,8 @@ test('what the bottles share shows once; what differs says so; each row shows wh
   expect(within(rows[0]).getByText(/drinkOne.slot:.*"rack":"Left wall","position":3/)).toBeInTheDocument();
   // Size only when it is not a standard bottle; price, shop.
   expect(within(rows[0]).getByText(/1500ml|1\.5/)).toBeInTheDocument();
-  expect(within(rows[0]).getByText(/400 EUR · Systembolaget/)).toBeInTheDocument();
+  expect(within(rows[0]).getByText('400 EUR')).toBeInTheDocument();
+  expect(within(rows[0]).getByText('Systembolaget')).toBeInTheDocument();
   expect(within(rows[1]).getByText('380 EUR')).toBeInTheDocument();
   expect(within(rows[2]).getByText('drinkOne.unplaced')).toBeInTheDocument();
   // With differing notes, each row carries its own.
