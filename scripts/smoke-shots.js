@@ -20,11 +20,15 @@
 //
 // Hvert skjermbilde tas på telefon (390 px, berøring) og PC (1440 px), i lyst og
 // mørkt tema. Feil i konsollen og svar fra /api/ med status 400 og over skrives til
-// smoke/<navn>/console.txt.
+// smoke/<navn>/console-<bredde>.txt.
+//
+// SMOKE_TARGETS=desktop (eller phone) tar bare den ene bredden, for eksempel når
+// en kjøring stoppet halvveis. Bildene som allerede er tatt, blir liggende.
 //
 // Miljø: SMOKE_URL (standard http://localhost), SMOKE_USER, SMOKE_PASS (demobrukeren).
 // Databasen ligger i et Docker-volum og er lik i begge kjøringene, så id-er i
-// rutene kan gjenbrukes. Hver kjøring logger inn to ganger (telefon og PC). Får du
+// rutene kan gjenbrukes. Hver kjøring logger inn én gang, og PC-delen gjenbruker
+// økten fra telefonen. Får du
 // «for mange forespørsler», kjør `docker compose restart backend`.
 
 const fs = require('fs');
@@ -44,14 +48,30 @@ const TARGETS = {
 
 const slug = (route) => route.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/-$/, '') || 'home';
 
-async function login(page) {
+async function login(page, out) {
   await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });
   await page.fill('input[autocomplete="username"]', USER);
   await page.fill('input[autocomplete="current-password"]', PASS);
-  await Promise.all([
-    page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 }),
-    page.click('form button[type="submit"]'),
-  ]);
+  try {
+    await Promise.all([
+      page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 }),
+      page.click('form button[type="submit"]'),
+    ]);
+  } catch (e) {
+    const file = path.join(out, 'login-error.png');
+    await page.screenshot({ path: file }).catch(() => {});
+    const msg = await page.locator('[role="alert"], .error, .alert, [class*="error"]').allInnerTexts().catch(() => []);
+    throw new Error(`Innloggingen feilet. Melding på siden: «${msg.join(' ').trim() || 'ingen'}». Se ${path.relative(process.cwd(), file)}. `
+      + 'Står det «too many requests», kjør `docker compose restart backend` og prøv igjen.');
+  }
+}
+
+// Logs in only when the saved session from the previous width no longer works,
+// so one run normally logs in once (the login limit is low).
+async function ensureLoggedIn(page, out) {
+  await page.goto(`${BASE}/cellars`, { waitUntil: 'load' });
+  await settle(page);
+  if (new URL(page.url()).pathname.startsWith('/login')) await login(page, out);
 }
 
 async function settle(page) {
@@ -66,10 +86,13 @@ async function shoot(name, routes) {
   if (!routes.length) throw new Error('Gi minst én rute, for eksempel /cellars');
   const out = path.join(ROOT, name);
   fs.mkdirSync(out, { recursive: true });
-  const log = [];
+  const wanted = (process.env.SMOKE_TARGETS || Object.keys(TARGETS).join(',')).split(',').map((t) => t.trim());
   const browser = await chromium.launch();
+  let state;
   for (const [target, opts] of Object.entries(TARGETS)) {
-    const ctx = await browser.newContext({ ...opts, reducedMotion: 'reduce', locale: 'en-US' });
+    if (!wanted.includes(target)) continue;
+    const log = [];
+    const ctx = await browser.newContext({ ...opts, reducedMotion: 'reduce', locale: 'en-US', ...(state ? { storageState: state } : {}) });
     const page = await ctx.newPage();
     // Nothing is logged before the first route: on the login page the app asks
     // /api/auth/refresh without a session and gets 401, which is expected.
@@ -79,7 +102,7 @@ async function shoot(name, routes) {
     page.on('response', (r) => {
       if (where && r.status() >= 400 && new URL(r.url()).pathname.startsWith('/api/')) log.push(`${where}  ${r.status()} ${r.url()}`);
     });
-    await login(page);
+    await ensureLoggedIn(page, out);
     for (const theme of THEMES) {
       await page.evaluate((t) => localStorage.setItem('cellarion-theme', t), theme);
       for (const route of routes) {
@@ -91,11 +114,13 @@ async function shoot(name, routes) {
         console.log('  ', path.relative(process.cwd(), file));
       }
     }
+    state = await ctx.storageState();
     await ctx.close();
+    const file = path.join(out, `console-${target}.txt`);
+    fs.writeFileSync(file, log.join('\n') + '\n');
+    console.log(`${target}: ${log.length} feil i konsollen eller fra API-et, se ${path.relative(process.cwd(), file)}`);
   }
   await browser.close();
-  fs.writeFileSync(path.join(out, 'console.txt'), log.join('\n') + '\n');
-  console.log(`${log.length} feil i konsollen eller fra API-et, se ${path.relative(process.cwd(), out)}/console.txt`);
 }
 
 // Compares in the browser with a canvas, so no image library is needed.
@@ -155,8 +180,9 @@ async function compare(a, b) {
   }
   await browser.close();
   for (const name of [a, b]) {
-    const c = path.join(ROOT, name, 'console.txt');
-    if (fs.existsSync(c)) summary.push('', `--- console.txt fra «${name}» ---`, fs.readFileSync(c, 'utf8').trim() || '(ingen feil)');
+    for (const c of fs.readdirSync(path.join(ROOT, name)).filter((f) => /^console.*\.txt$/.test(f)).sort()) {
+      summary.push('', `--- ${c} fra «${name}» ---`, fs.readFileSync(path.join(ROOT, name, c), 'utf8').trim() || '(ingen feil)');
+    }
   }
   fs.writeFileSync(path.join(out, 'summary.txt'), summary.join('\n') + '\n');
   console.log(summary.join('\n'));
