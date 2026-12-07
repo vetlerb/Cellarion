@@ -22,6 +22,10 @@
 // mørkt tema. Feil i konsollen og svar fra /api/ med status 400 og over skrives til
 // smoke/<navn>/console-<bredde>.txt.
 //
+// Innenfor ett tema lastes bare den første ruten på nytt. De andre åpnes inne i
+// appen, som når man klikker på en lenke. En side som bare ser feil ut når den
+// åpnes direkte i adressefeltet, må derfor testes for hånd.
+//
 // SMOKE_TARGETS=desktop (eller phone) tar bare den ene bredden, for eksempel når
 // en kjøring stoppet halvveis. Bildene som allerede er tatt, blir liggende.
 //
@@ -105,9 +109,14 @@ async function shoot(name, routes) {
     await ensureLoggedIn(page, out);
     for (const theme of THEMES) {
       await page.evaluate((t) => localStorage.setItem('cellarion-theme', t), theme);
-      for (const route of routes) {
+      for (const [i, route] of routes.entries()) {
         where = `${target} ${theme} ${route}`;
-        await page.goto(BASE + route, { waitUntil: 'load' });
+        // Only the first route of a theme loads the page (the theme is read at
+        // start). The rest move inside the app like a click on a link, because
+        // every full load asks /api/auth/refresh, and a few dozen of those in a
+        // row hit the server's refresh limit (429).
+        if (i === 0) await page.goto(BASE + route, { waitUntil: 'load' });
+        else await page.evaluate((r) => { window.scrollTo(0, 0); history.pushState({}, '', r); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
         await settle(page);
         const file = path.join(out, `${slug(route)}__${target}__${theme}.png`);
         await page.screenshot({ path: file, fullPage: true, animations: 'disabled', caret: 'hide' });
