@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+// Skjermbilder til røyktesten, og en sammenligning som bare viser det som er endret.
+// Kjøres av Vetle i codespacen, mot appen i Docker (docker compose up --build).
+//
+// Skriptet ligger på branchen test/smoke-data i forken, som aldri sendes upstream.
+// Det kopieres til hjemmemappen (~) og kjøres derfra, så det virker uansett hvilken
+// branch klonen står på. Hent det på nytt etter hver retting:
+//   git fetch origin test/smoke-data && git show origin/test/smoke-data:scripts/smoke-shots.js > ~/smoke-shots.js
+//
+// Én gang per codespace:
+//   cd ~ && npm i playwright && npx playwright install --with-deps chromium
+//
+// Alle kommandoer kjøres fra ~:
+// 1) Appen bygget fra main:        node smoke-shots.js shoot before /cellars /bottles/<id> ...
+// 2) Appen bygget fra testbranchen: node smoke-shots.js shoot after  /cellars /bottles/<id> ...
+// 3)                               node smoke-shots.js compare before after
+//    → smoke/diff/: ett bilde per skjermbilde som er endret (før | etter | endring),
+//      beskåret til området som endret seg, og smoke/diff/summary.txt.
+//    Last opp smoke/diff (zip) i chatten. Bilder uten endring sendes ikke.
+//
+// Hvert skjermbilde tas på telefon (390 px, berøring) og PC (1440 px), i lyst og
+// mørkt tema. Feil i konsollen og svar fra /api/ med status 400 og over skrives til
+// smoke/<navn>/console.txt.
+//
+// Miljø: SMOKE_URL (standard http://localhost), SMOKE_USER, SMOKE_PASS (demobrukeren).
+// Databasen ligger i et Docker-volum og er lik i begge kjøringene, så id-er i
+// rutene kan gjenbrukes. Hver kjøring logger inn to ganger (telefon og PC). Får du
+// «for mange forespørsler», kjør `docker compose restart backend`.
+
+const fs = require('fs');
+const path = require('path');
+const { chromium, devices } = require('playwright');
+
+const BASE = (process.env.SMOKE_URL || 'http://localhost').replace(/\/$/, '');
+const USER = process.env.SMOKE_USER || 'user@cellarion.app';
+const PASS = process.env.SMOKE_PASS || 'User1234!demo';
+const ROOT = path.resolve('smoke');
+const THEMES = ['light', 'dark'];
+const TARGETS = {
+  // Scale 1 keeps the images small: they are compared and uploaded, not printed.
+  phone: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+};
+
+const slug = (route) => route.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/-$/, '') || 'home';
+
+async function login(page) {
+  await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });
+  await page.fill('input[autocomplete="username"]', USER);
+  await page.fill('input[autocomplete="current-password"]', PASS);
+  await Promise.all([
+    page.waitForURL((u) => !u.pathname.startsWith('/login'), { timeout: 20000 }),
+    page.click('form button[type="submit"]'),
+  ]);
+}
+
+async function settle(page) {
+  // Event streams keep the network busy, so networkidle gets a short cap.
+  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('[class*="skeleton"]'), null, { timeout: 6000 }).catch(() => {});
+  await page.evaluate(() => document.fonts && document.fonts.ready);
+  await page.waitForTimeout(400);
+}
+
+async function shoot(name, routes) {
+  if (!routes.length) throw new Error('Gi minst én rute, for eksempel /cellars');
+  const out = path.join(ROOT, name);
+  fs.mkdirSync(out, { recursive: true });
+  const log = [];
+  const browser = await chromium.launch();
+  for (const [target, opts] of Object.entries(TARGETS)) {
+    const ctx = await browser.newContext({ ...opts, reducedMotion: 'reduce', locale: 'en-US' });
+    const page = await ctx.newPage();
+    // Nothing is logged before the first route: on the login page the app asks
+    // /api/auth/refresh without a session and gets 401, which is expected.
+    let where = '';
+    page.on('console', (m) => { if (where && m.type() === 'error') log.push(`${where}  console: ${m.text()}`); });
+    page.on('pageerror', (e) => { if (where) log.push(`${where}  pageerror: ${e.message}`); });
+    page.on('response', (r) => {
+      if (where && r.status() >= 400 && new URL(r.url()).pathname.startsWith('/api/')) log.push(`${where}  ${r.status()} ${r.url()}`);
+    });
+    await login(page);
+    for (const theme of THEMES) {
+      await page.evaluate((t) => localStorage.setItem('cellarion-theme', t), theme);
+      for (const route of routes) {
+        where = `${target} ${theme} ${route}`;
+        await page.goto(BASE + route, { waitUntil: 'load' });
+        await settle(page);
+        const file = path.join(out, `${slug(route)}__${target}__${theme}.png`);
+        await page.screenshot({ path: file, fullPage: true, animations: 'disabled', caret: 'hide' });
+        console.log('  ', path.relative(process.cwd(), file));
+      }
+    }
+    await ctx.close();
+  }
+  await browser.close();
+  fs.writeFileSync(path.join(out, 'console.txt'), log.join('\n') + '\n');
+  console.log(`${log.length} feil i konsollen eller fra API-et, se ${path.relative(process.cwd(), out)}/console.txt`);
+}
+
+// Compares in the browser with a canvas, so no image library is needed.
+async function compare(a, b) {
+  const dirA = path.join(ROOT, a), dirB = path.join(ROOT, b), out = path.join(ROOT, 'diff');
+  fs.rmSync(out, { recursive: true, force: true });
+  fs.mkdirSync(out, { recursive: true });
+  const files = fs.readdirSync(dirB).filter((f) => f.endsWith('.png')).sort();
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const summary = [];
+  for (const f of files) {
+    const pa = path.join(dirA, f);
+    if (!fs.existsSync(pa)) { summary.push(`${f}: finnes bare i «${b}»`); continue; }
+    const res = await page.evaluate(async ([srcA, srcB]) => {
+      const load = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+      const [ia, ib] = await Promise.all([load(srcA), load(srcB)]);
+      const w = Math.max(ia.width, ib.width), h = Math.max(ia.height, ib.height);
+      const px = (img) => { const c = new OffscreenCanvas(w, h); const x = c.getContext('2d'); x.fillStyle = '#ff00ff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0); return x.getImageData(0, 0, w, h).data; };
+      const A = px(ia), B = px(ib);
+      let n = 0, x0 = w, y0 = h, x1 = -1, y1 = -1;
+      const mask = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const k = i * 4;
+        if (Math.abs(A[k] - B[k]) + Math.abs(A[k + 1] - B[k + 1]) + Math.abs(A[k + 2] - B[k + 2]) > 30) {
+          mask[i] = 1; n++;
+          const x = i % w, y = (i / w) | 0;
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+      }
+      if (!n) return { n, w, h, ha: ia.height, hb: ib.height };
+      const m = 60;
+      x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+      const cw = x1 - x0 + 1, ch = Math.min(y1 - y0 + 1, 2400), gap = 12;
+      const c = new OffscreenCanvas(cw * 3 + gap * 2, ch);
+      const x = c.getContext('2d');
+      x.fillStyle = '#888'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(ia, x0, y0, cw, ch, 0, 0, cw, ch);
+      x.drawImage(ib, x0, y0, cw, ch, cw + gap, 0, cw, ch);
+      x.globalAlpha = 0.35; x.drawImage(ib, x0, y0, cw, ch, (cw + gap) * 2, 0, cw, ch); x.globalAlpha = 1;
+      x.fillStyle = 'rgba(230,0,0,0.85)';
+      for (let yy = 0; yy < ch; yy++) for (let xx = 0; xx < cw; xx++) if (mask[(y0 + yy) * w + (x0 + xx)]) x.fillRect((cw + gap) * 2 + xx, yy, 1, 1);
+      // Keep the upload small: at most 1800 px wide.
+      const s = Math.min(1, 1800 / c.width);
+      const o = new OffscreenCanvas(Math.round(c.width * s), Math.round(c.height * s));
+      o.getContext('2d').drawImage(c, 0, 0, o.width, o.height);
+      const blob = await o.convertToBlob({ type: 'image/png' });
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      return { n, w, h, ha: ia.height, hb: ib.height, box: [x0, y0, cw, y1 - y0 + 1], png: btoa(bin) };
+    }, [`data:image/png;base64,${fs.readFileSync(pa).toString('base64')}`, `data:image/png;base64,${fs.readFileSync(path.join(dirB, f)).toString('base64')}`]);
+    const pct = ((res.n / (res.w * res.h)) * 100).toFixed(2);
+    const height = res.ha === res.hb ? '' : `, sidehøyde ${res.ha} → ${res.hb} px`;
+    if (!res.n) { summary.push(`${f}: uendret`); continue; }
+    fs.writeFileSync(path.join(out, f), Buffer.from(res.png, 'base64'));
+    summary.push(`${f}: ENDRET, ${pct} % av pikslene, område x${res.box[0]} y${res.box[1]} ${res.box[2]}×${res.box[3]}${height}`);
+  }
+  await browser.close();
+  for (const name of [a, b]) {
+    const c = path.join(ROOT, name, 'console.txt');
+    if (fs.existsSync(c)) summary.push('', `--- console.txt fra «${name}» ---`, fs.readFileSync(c, 'utf8').trim() || '(ingen feil)');
+  }
+  fs.writeFileSync(path.join(out, 'summary.txt'), summary.join('\n') + '\n');
+  console.log(summary.join('\n'));
+  console.log(`\nLast opp mappen ${path.relative(process.cwd(), out)} (for eksempel som zip) i chatten.`);
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+(cmd === 'shoot' ? shoot(args[0], args.slice(1)) : cmd === 'compare' ? compare(args[0] || 'before', args[1] || 'after') : Promise.reject(new Error('Bruk: smoke-shots.js shoot <navn> <rute ...> | compare <før> <etter>')))
+  .catch((e) => { console.error(e.message || e); process.exit(1); });
