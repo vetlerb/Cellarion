@@ -26,6 +26,7 @@
 // appen, som når man klikker på en lenke. En side som bare ser feil ut når den
 // åpnes direkte i adressefeltet, må derfor testes for hånd.
 //
+// SMOKE_THEMES=light tar bare lyst tema (halvparten av bildene).
 // SMOKE_TARGETS=desktop (eller phone) tar bare den ene bredden, for eksempel når
 // en kjøring stoppet halvveis. Bildene som allerede er tatt, blir liggende.
 //
@@ -43,7 +44,7 @@ const BASE = (process.env.SMOKE_URL || 'http://localhost').replace(/\/$/, '');
 const USER = process.env.SMOKE_USER || 'user@cellarion.app';
 const PASS = process.env.SMOKE_PASS || 'User1234!demo';
 const ROOT = path.resolve('smoke');
-const THEMES = ['light', 'dark'];
+const THEMES = (process.env.SMOKE_THEMES || 'light,dark').split(',').map((t) => t.trim());
 const TARGETS = {
   // Scale 1 keeps the images small: they are compared and uploaded, not printed.
   phone: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
@@ -79,8 +80,10 @@ async function ensureLoggedIn(page, out) {
 }
 
 async function settle(page) {
-  // Event streams keep the network busy, so networkidle gets a short cap.
-  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {});
+  // The app keeps an event stream open, so the network is never idle and
+  // waiting for networkidle always ran into its cap. A short cap is enough
+  // for the page's own API calls; the skeleton check below does the rest.
+  await page.waitForLoadState('networkidle', { timeout: 1500 }).catch(() => {});
   await page.waitForFunction(() => !document.querySelector('[class*="skeleton"]'), null, { timeout: 6000 }).catch(() => {});
   await page.evaluate(() => document.fonts && document.fonts.ready);
   await page.waitForTimeout(400);
