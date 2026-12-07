@@ -22,7 +22,7 @@ ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 
 if [ ! -x frontend/node_modules/.bin/vitest ]; then
-  echo "frontend/node_modules is missing. Run: (cd frontend && npm ci)" >&2
+  echo "frontend/node_modules is missing. Run: (cd frontend && npm ci --legacy-peer-deps)" >&2
   exit 1
 fi
 
