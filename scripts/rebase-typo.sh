@@ -21,6 +21,11 @@ F=frontend/src/styles/typography.pending.json
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 
+if [ ! -x frontend/node_modules/.bin/vitest ]; then
+  echo "frontend/node_modules is missing. Run: (cd frontend && npm ci)" >&2
+  exit 1
+fi
+
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "The working tree has changes. Commit or stash them first." >&2
   exit 1
@@ -51,6 +56,7 @@ JS
 
 rebase_one() {
   local b=$1
+  echo "$b: rebasing ..."
   git fetch -q origin "$b"
   if git show-ref -q --verify "refs/heads/$b"; then
     if [ "$(git rev-parse "$b")" != "$(git rev-parse "origin/$b")" ]; then
@@ -77,7 +83,8 @@ rebase_one() {
     done
   fi
 
-  (cd frontend && npx vitest run src/styles/typography.guard.test.js >/dev/null 2>&1) || {
+  echo "$b: running the typography guard test ..."
+  (cd frontend && npx --no-install vitest run src/styles/typography.guard.test.js >/dev/null 2>&1) || {
     echo "$b: rebased, but the typography guard test fails. Run it in frontend/ to see why." >&2
     return 1
   }
@@ -87,7 +94,7 @@ rebase_one() {
 
 [ $# -ge 1 ] || { echo "Usage: scripts/rebase-typo.sh <branch> [<branch> ...]" >&2; exit 1; }
 git fetch -q "$UPSTREAM" main
-start=$(git rev-parse --abbrev-ref HEAD)
+start=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
 status=0
 for b in "$@"; do rebase_one "$b" || status=1; done
 git checkout -q "$start"
