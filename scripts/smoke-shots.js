@@ -27,6 +27,9 @@
 // åpnes direkte i adressefeltet, må derfor testes for hånd.
 //
 // SMOKE_THEMES=light tar bare lyst tema (halvparten av bildene).
+// Til skjermbilder i en PR: SMOKE_SCALE=2 gir skarpe bilder, og SMOKE_CLIP=700 tar
+// bare de øverste 700 px av skjermen, uten bunnmenyen på telefon. Bruk dem bare
+// med `shoot after` (eller en egen mappe), ikke til sammenligningen.
 // SMOKE_TARGETS=desktop (eller phone) tar bare den ene bredden, for eksempel når
 // en kjøring stoppet halvveis. Bildene som allerede er tatt, blir liggende.
 //
@@ -45,10 +48,12 @@ const USER = process.env.SMOKE_USER || 'user@cellarion.app';
 const PASS = process.env.SMOKE_PASS || 'User1234!demo';
 const ROOT = path.resolve('smoke');
 const THEMES = (process.env.SMOKE_THEMES || 'light,dark').split(',').map((t) => t.trim());
+const SCALE = Number(process.env.SMOKE_SCALE) || 1;
+const CLIP = Number(process.env.SMOKE_CLIP) || 0;
 const TARGETS = {
-  // Scale 1 keeps the images small: they are compared and uploaded, not printed.
-  phone: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
-  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+  // Scale 1 by default keeps the images small: they are compared and uploaded, not printed.
+  phone: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: SCALE },
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: SCALE },
 };
 
 const slug = (route) => route.replace(/^\/+/, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/-$/, '') || 'home';
@@ -122,7 +127,11 @@ async function shoot(name, routes) {
         else await page.evaluate((r) => { window.scrollTo(0, 0); history.pushState({}, '', r); window.dispatchEvent(new PopStateEvent('popstate')); }, route);
         await settle(page);
         const file = path.join(out, `${slug(route)}__${target}__${theme}.png`);
-        await page.screenshot({ path: file, fullPage: true, animations: 'disabled', caret: 'hide' });
+        const vp = page.viewportSize();
+        const shape = CLIP
+          ? { clip: { x: 0, y: 0, width: vp.width, height: Math.min(CLIP, vp.height) } }
+          : { fullPage: true };
+        await page.screenshot({ path: file, ...shape, animations: 'disabled', caret: 'hide' });
         console.log('  ', path.relative(process.cwd(), file));
       }
     }
