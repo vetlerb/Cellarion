@@ -11,7 +11,8 @@
  *
  * What it adds:
  *   12 wines across red, white, rosé, sparkling, dessert and fortified, each
- *     with a tasting profile (the two whites and the rosé have no tannin);
+ *     with a tasting profile (the two whites and the rosé have no tannin; the
+ *     Châteauneuf's is curator-verified, the rest are AI);
  *     long producer, region and appellation names for line wrapping; Grenache
  *     and Chardonnay reach the three wines a grape page needs (MIN_WINES), and
  *     so do Burgundy and the Rhône Valley on the region pages
@@ -506,6 +507,14 @@ async function seed() {
       createdBy: admin._id,
     }, `Wine: ${w.producer} ${w.name}`);
   }
+
+  // One curator-verified profile, so the "Verified by curator" tag shows
+  // (the Châteauneuf: on a bottle, a vintage page and the wine page). On an
+  // existing database too, since findOrCreate leaves found wines alone.
+  const cur = await WineDefinition.updateOne(
+    { _id: wines.cdp._id, 'aiProfile.source': { $ne: 'curator' } },
+    { $set: { 'aiProfile.source': 'curator' } });
+  if (cur.modifiedCount) console.log('  Curator profile: Châteauneuf-du-Pape La Crau');
 
   // The two demo wines get a tasting profile too, if they have none.
   const demoProfiles = {

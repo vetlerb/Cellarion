@@ -26,6 +26,11 @@
 // appen, som når man klikker på en lenke. En side som bare ser feil ut når den
 // åpnes direkte i adressefeltet, må derfor testes for hånd.
 //
+// 4) Et lite utsnitt i stor skala, før over etter (koordinatene fra summary.txt):
+//      node smoke-shots.js zoom before after <fil.png> <x> <y> <bredde> <høyde> [skala]
+//    → smoke/zoom/<fil>-<x>-<y>.png
+// I en Claude-økt i skyen gjør scripts/smoke-round.sh steg 1 til 3 med én kommando.
+//
 // SMOKE_THEMES=light tar bare lyst tema (halvparten av bildene).
 // Til skjermbilder i en PR: SMOKE_SCALE=2 gir skarpe bilder, og SMOKE_CLIP=700 tar
 // bare de øverste 700 px av skjermen, uten bunnmenyen på telefon. Bruk dem bare
@@ -47,6 +52,7 @@ const BASE = (process.env.SMOKE_URL || 'http://localhost').replace(/\/$/, '');
 const USER = process.env.SMOKE_USER || 'user@cellarion.app';
 const PASS = process.env.SMOKE_PASS || 'User1234!demo';
 const ROOT = path.resolve('smoke');
+const KNOWN_NOISE = [/\/api\/exchange-rates/, /status of 503 \(Service Unavailable\)/];
 const THEMES = (process.env.SMOKE_THEMES || 'light,dark').split(',').map((t) => t.trim());
 const SCALE = Number(process.env.SMOKE_SCALE) || 1;
 const CLIP = Number(process.env.SMOKE_CLIP) || 0;
@@ -202,7 +208,14 @@ async function compare(a, b) {
   await browser.close();
   for (const name of [a, b]) {
     for (const c of fs.readdirSync(path.join(ROOT, name)).filter((f) => /^console.*\.txt$/.test(f)).sort()) {
-      summary.push('', `--- ${c} fra «${name}» ---`, fs.readFileSync(path.join(ROOT, name, c), 'utf8').trim() || '(ingen feil)');
+      const lines = fs.readFileSync(path.join(ROOT, name, c), 'utf8').trim().split('\n').filter(Boolean);
+      // Known noise: a stack without internet (a cloud session) has no
+      // exchange rates, so /api/exchange-rates answers 503 on every page that
+      // shows a price. Counted, not listed.
+      const noise = lines.filter((l) => KNOWN_NOISE.some((re) => re.test(l)));
+      const rest = lines.filter((l) => !noise.includes(l));
+      summary.push('', `--- ${c} fra «${name}» ---`, rest.join('\n') || '(ingen feil)');
+      if (noise.length) summary.push(`(${noise.length} linjer kjent støy: valutakurser uten internett)`);
     }
   }
   fs.writeFileSync(path.join(out, 'summary.txt'), summary.join('\n') + '\n');
@@ -210,6 +223,46 @@ async function compare(a, b) {
   console.log(`\nLast opp mappen ${path.relative(process.cwd(), out)} (for eksempel som zip) i chatten.`);
 }
 
+// A small cut-out of the same area in two sets, stacked (before on top) and
+// scaled up, for a detail the diff images show too small or too wide.
+// Writes smoke/zoom/<file>-x-y.png.
+async function zoom(a, b, file, x, y, w, h, scale = 3) {
+  const [X, Y, W, H, S] = [x, y, w, h, scale].map(Number);
+  if (![X, Y, W, H].every(Number.isFinite)) throw new Error('Bruk: zoom <før> <etter> <fil.png> <x> <y> <bredde> <høyde> [skala]');
+  const out = path.join(ROOT, 'zoom');
+  fs.mkdirSync(out, { recursive: true });
+  const src = (set) => `data:image/png;base64,${fs.readFileSync(path.join(ROOT, set, file)).toString('base64')}`;
+  const browser = await chromium.launch();
+  const page = await browser.newPage();
+  const png = await page.evaluate(async ([sa, sb, X, Y, W, H, S, la, lb]) => {
+    const load = (s) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = s; });
+    const [ia, ib] = await Promise.all([load(sa), load(sb)]);
+    const label = 14, gap = 6;
+    const c = new OffscreenCanvas(W * S, (H * S + label) * 2 + gap);
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#c00'; x.font = '12px sans-serif';
+    [[ia, la], [ib, lb]].forEach(([img, name], i) => {
+      const top = i * (H * S + label + gap);
+      x.fillText(name, 2, top + 11);
+      x.drawImage(img, X, Y, W, H, 0, top + label, W * S, H * S);
+    });
+    const blob = await c.convertToBlob({ type: 'image/png' });
+    const buf = new Uint8Array(await blob.arrayBuffer());
+    let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }, [src(a), src(b), X, Y, W, H, S || 3, a, b]);
+  await browser.close();
+  const name = path.join(out, `${file.replace(/\.png$/, '')}-${X}-${Y}.png`);
+  fs.writeFileSync(name, Buffer.from(png, 'base64'));
+  console.log(path.relative(process.cwd(), name));
+}
+
 const [cmd, ...args] = process.argv.slice(2);
-(cmd === 'shoot' ? shoot(args[0], args.slice(1)) : cmd === 'compare' ? compare(args[0] || 'before', args[1] || 'after') : Promise.reject(new Error('Bruk: smoke-shots.js shoot <navn> <rute ...> | compare <før> <etter>')))
+const run = cmd === 'shoot' ? () => shoot(args[0], args.slice(1))
+  : cmd === 'compare' ? () => compare(args[0] || 'before', args[1] || 'after')
+  : cmd === 'zoom' ? () => zoom(...args)
+  : () => Promise.reject(new Error('Bruk: smoke-shots.js shoot <navn> <rute ...> | compare <før> <etter> | zoom <før> <etter> <fil.png> <x> <y> <bredde> <høyde> [skala]'));
+run()
   .catch((e) => { console.error(e.message || e); process.exit(1); });

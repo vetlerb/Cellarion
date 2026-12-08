@@ -26,18 +26,68 @@
 # rembg (background removal) and Umami are not started.
 set -euo pipefail
 
-REF=${1:?usage: smoke-cloud.sh <ref> [--seed]}
+# Helpers that only read or change the running database (no build):
+#   bash smoke-cloud.sh ids         print ids for routes as shell variables:
+#                                   eval "$(bash smoke-cloud.sh ids)"
+#   bash smoke-cloud.sh lang <code> set the demo user's language (en, nb, sv,
+#                                   de, fr); it applies at the next login, so the
+#                                   next smoke-shots run is in that language
+# The daemon stops by itself in a cloud session after a while (about a quarter
+# of an hour). Every command starts it again when it is down; the containers
+# come back with it (restart policy) and the database is in its volume.
+ensure_docker() {
+  if ! docker info >/dev/null 2>&1; then
+    setsid nohup dockerd > "${TMPDIR:-/tmp}/dockerd.log" 2>&1 < /dev/null &
+    for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
+    docker info >/dev/null 2>&1 || { echo "dockerd did not start, see ${TMPDIR:-/tmp}/dockerd.log"; exit 1; }
+  fi
+}
+wait_mongo() {
+  for _ in $(seq 1 60); do
+    [ "$(docker inspect -f '{{.State.Health.Status}}' cellarion-mongo 2>/dev/null)" = healthy ] && return; sleep 2
+  done
+  echo "cellarion-mongo is not running: build once with smoke-cloud.sh <ref> --seed"; exit 1
+}
+
+case "${1:-}" in
+  ids)
+    ensure_docker; wait_mongo
+    docker exec cellarion-mongo mongosh winecellar --quiet --eval '
+      const u = db.users.findOne({ email: "user@cellarion.app" });
+      const c = db.cellars.findOne({ user: u._id, name: "Demo Cellar" });
+      const c2 = db.cellars.findOne({ user: u._id, name: "Second Cellar" });
+      const b = db.bottles.findOne({ user: u._id, cellar: c._id, status: "active" });
+      const gone = db.bottles.findOne({ user: u._id, cellar: c._id, status: { $ne: "active" } });
+      const cur = db.winedefinitions.findOne({ "aiProfile.source": "curator" });
+      const curB = cur && db.bottles.findOne({ user: u._id, wineDefinition: cur._id, status: "active" });
+      const d = db.discussions.findOne({}, { sort: { createdAt: -1 } });
+      const l = db.winelists.findOne({ cellar: c._id });
+      const out = {
+        USER: u._id, CELLAR: c._id, CELLAR2: c2 && c2._id, BOTTLE: b && b._id,
+        GONE: gone && gone._id, CUR_WINE: cur && cur._id, CUR_SLUG: cur && cur.slug,
+        CUR_BOTTLE: curB && curB._id, CUR_VINTAGE: curB && curB.vintage,
+        DISC: d && (d.slug || d._id), LIST: l && l._id,
+      };
+      for (const [k, v] of Object.entries(out)) if (v) print(`${k}=${v}`);'
+    echo "# /cellars/\$CELLAR/bottles/\$GONE is a drunk bottle; /cellars/\$CELLAR/vintages/\$CUR_WINE/\$CUR_VINTAGE has a curator profile" >&2
+    exit 0 ;;
+  lang)
+    L=${2:?usage: smoke-cloud.sh lang <code>}
+    ensure_docker; wait_mongo
+    docker exec cellarion-mongo mongosh winecellar --quiet --eval \
+      "db.users.updateOne({email:'user@cellarion.app'},{\$set:{'preferences.language':'$L'}}).matchedCount" >/dev/null
+    echo "Demo user language: $L"
+    exit 0 ;;
+esac
+
+REF=${1:?usage: smoke-cloud.sh <ref> [--seed] | ids | lang <code>}
 SEED=${2:-}
 REPO=$(git rev-parse --show-toplevel)
 WT=${SMOKE_WORKTREE:-$HOME/smoke-build}
 CA=/root/.ccr/ca-bundle.crt
 LOG=${TMPDIR:-/tmp}/smoke-cloud-build.log
 
-if ! docker info >/dev/null 2>&1; then
-  setsid nohup dockerd > "${TMPDIR:-/tmp}/dockerd.log" 2>&1 < /dev/null &
-  for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done
-  docker info >/dev/null 2>&1 || { echo "dockerd did not start, see ${TMPDIR:-/tmp}/dockerd.log"; exit 1; }
-fi
+ensure_docker
 docker network inspect web >/dev/null 2>&1 || docker network create web >/dev/null
 
 git -C "$REPO" fetch -q origin 2>/dev/null || true
