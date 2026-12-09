@@ -553,7 +553,7 @@
 }
 
 .bd-detail-value {
-  font: var(--text-body);
+  font: var(--text-ui);
   color: var(--color-text);
 }
 
