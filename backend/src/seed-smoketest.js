@@ -22,7 +22,9 @@
  *     few left unplaced, stacks of equal bottles, an NV bottle, a magnum and a
  *     half bottle, an opened bottle with two pours, bottles on order, and
  *     bottles drunk, gifted and sold (history)
- *   "Second Cellar": a small second cellar with one rack
+ *   "Second Cellar": a small second cellar with one rack, and an empty wine
+ *     cabinet whose top shelf has a bottle lying across the front, with zones
+ *     on its top two shelves
  *   "Empty Cellar": no racks and no bottles, for the empty states
  *   3 wishlist items
  *   a year of monthly value snapshots, so the value chart on Statistics has
@@ -658,6 +660,19 @@ async function seed() {
   const second = await findOrCreate(Cellar, { user: user._id, name: 'Second Cellar', deletedAt: null },
     { name: 'Second Cellar', description: 'A small second cellar', user: user._id }, 'Cellar: Second Cellar');
   await fillCellar(second, user, SECOND_RACKS, SECOND_BOTTLES, wines);
+
+  // A slim wine cabinet: one deep, three sliding shelves of five, the top
+  // shelf with its first bottle lying across the front (slot 1). Zones on the
+  // top two shelves, so the rack view draws a zone halo around a bottle lying
+  // across as well as around round slots.
+  await findOrCreate(Rack, { cellar: second._id, name: 'Wine Cabinet', deletedAt: null }, {
+    cellar: second._id, user: user._id, name: 'Wine Cabinet', type: 'cabinet', rows: 3, cols: 5, slots: [],
+    typeConfig: { shelfRows: [1, 1, 1], twoDeep: false, shelfSideways: ['front', '', ''] },
+    zones: [
+      { name: 'Whites', color: '#9E9D24', positions: [1, 2, 3, 4, 5] },
+      { name: 'Drink soon', color: '#C62828', positions: [6, 7, 8, 9, 10] },
+    ],
+  }, 'Rack: Second Cellar › Wine Cabinet (cabinet, zones, one bottle across)');
 
   const wishes = [
     { wine: 'barolo', vintage: String(Y - 4), priority: 'high', notes: 'Look for it in the autumn release.' },
