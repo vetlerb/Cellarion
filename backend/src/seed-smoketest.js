@@ -34,6 +34,8 @@
  *   a support ticket with an answer from the admin
  *   for the admin and sommelier queues: a wine request, a correction
  *     proposal and a price-tracking request
+ *   2 more wine requests (rejected, resolved) with a curator's note,
+ *     2 private wine drafts, and 2 curator questions (open, answered)
  *
  * Every name and text is made up and in English: no real people, shops or
  * places, so nothing here points to whoever runs it.
@@ -42,7 +44,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
-const { generateWineKey } = require('./utils/normalize');
+const { generateWineKey, draftWineKey } = require('./utils/normalize');
 
 const User = require('./models/User');
 const Country = require('./models/Country');
@@ -66,6 +68,7 @@ const SupportTicket = require('./models/SupportTicket');
 const WineRequest = require('./models/WineRequest');
 const WineCorrectionProposal = require('./models/WineCorrectionProposal');
 const PriceTrackingRequest = require('./models/PriceTrackingRequest');
+const WineOwnerInquiry = require('./models/WineOwnerInquiry');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 const Y = new Date().getFullYear();
@@ -447,6 +450,50 @@ async function seedExtras({ user, admin, wines, demo, second }) {
     wineDefinition: wines.meursault._id, vintage: String(Y - 5),
     requesters: [{ user: user._id, note: 'Bought two bottles, curious about the price.' }],
   }, 'Price tracking request: Meursault');
+
+  // Wine requests in the other states, so the status pills and the curator's
+  // note show on the wine requests page.
+  await findOrCreate(WineRequest, { user: user._id, wineName: 'Garnacha Viñas Viejas' }, {
+    user: user._id, requestType: 'new_wine', wineName: 'Garnacha Viñas Viejas', producer: 'Bodegas Peñascal',
+    hints: { country: 'Spain', type: 'red' },
+    status: 'rejected', resolvedBy: admin._id, resolvedAt: daysAgo(4),
+    adminNotes: 'No such wine from this producer: their old-vine Garnacha is sold as Peñascal Alto, which is already in the registry.',
+  }, 'Wine request: Garnacha Viñas Viejas (rejected)');
+  await findOrCreate(WineRequest, { user: user._id, wineName: 'Grüner Veltliner Ried Hochrain' }, {
+    user: user._id, requestType: 'new_wine', wineName: 'Grüner Veltliner Ried Hochrain', producer: 'Weingut Hallerbach',
+    hints: { country: 'Austria', type: 'white' },
+    status: 'resolved', resolvedBy: admin._id, resolvedAt: daysAgo(12),
+    adminNotes: 'Added with the single-vineyard name as it appears on the label.',
+  }, 'Wine request: Grüner Veltliner Ried Hochrain (resolved)');
+
+  // Two private wine drafts, for the wine drafts page.
+  for (const d of [
+    { name: 'Cuvée des Pierres Blanches', producer: 'Domaine Lavergne-Morel', type: 'white', country: wines.cdr.country },
+    { name: 'Langhe Nebbiolo', producer: 'Cascina Valdesera', type: 'red', country: wines.barolo.country },
+  ]) {
+    const normalizedKey = draftWineKey(d.name, d.producer, user._id, '');
+    await findOrCreate(WineDefinition, { normalizedKey }, {
+      ...d, normalizedKey, createdBy: user._id, createdVia: 'ui',
+      pendingIdentity: true, draft: true, draftExpiresAt: new Date(Date.now() + 5 * 86400000),
+    }, `Wine draft: ${d.producer} ${d.name}`);
+  }
+
+  // Curator questions to the demo user, one open and one answered, for the
+  // questions page and the page a question notification opens.
+  const askAbout = async (wine, question, answer) => {
+    const bottle = await Bottle.findOne({ user: user._id, wineDefinition: wine._id });
+    await findOrCreate(WineOwnerInquiry, { wineDefinition: wine._id, question }, {
+      wineDefinition: wine._id, askedBy: admin._id, question,
+      status: answer ? 'answered' : 'open',
+      recipients: [{
+        user: user._id, bottle: bottle ? bottle._id : undefined, notifiedAt: daysAgo(answer ? 9 : 2),
+        response: answer || null, respondedAt: answer ? daysAgo(8) : null,
+      }],
+    }, `Curator question: ${wine.name}${answer ? ' (answered)' : ''}`);
+  };
+  await askAbout(wines.cdr, 'Does the back label give the grape blend? We have Grenache and Syrah, but not the shares.', null);
+  await askAbout(wines.rioja, 'Is the alcohol on the label 13.5% or 14%? Two sources disagree.',
+    '13.5% on my bottle, printed at the bottom of the front label.');
 }
 
 async function seed() {
