@@ -36,6 +36,7 @@
  *     proposal and a price-tracking request
  *   2 more wine requests (rejected, resolved) with a curator's note,
  *     2 private wine drafts, and 2 curator questions (open, answered)
+ *   2 published blog posts, one with headings, a quote and a table
  *
  * Every name and text is made up and in English: no real people, shops or
  * places, so nothing here points to whoever runs it.
@@ -69,6 +70,7 @@ const WineRequest = require('./models/WineRequest');
 const WineCorrectionProposal = require('./models/WineCorrectionProposal');
 const PriceTrackingRequest = require('./models/PriceTrackingRequest');
 const WineOwnerInquiry = require('./models/WineOwnerInquiry');
+const BlogPost = require('./models/BlogPost');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 const Y = new Date().getFullYear();
@@ -494,6 +496,30 @@ async function seedExtras({ user, admin, wines, demo, second }) {
   await askAbout(wines.cdr, 'Does the back label give the grape blend? We have Grenache and Syrah, but not the shares.', null);
   await askAbout(wines.rioja, 'Is the alcohol on the label 13.5% or 14%? Two sources disagree.',
     '13.5% on my bottle, printed at the bottom of the front label.');
+
+  // Two published blog posts by the admin, one with every block the article
+  // styles (headings, a quote, a table and an attribution), for the blog list,
+  // a post and the blog editor.
+  const ARTICLE = [
+    '<p>Most bottles in a home cellar are opened too early or too late. A drink window is a range of years, not a single date, and it moves with the vintage.</p>',
+    '<h2>Reading a drink window</h2>',
+    '<p>The window has three phases: early, peak and late. A wine in its early phase can be lovely, just tighter than it will be.</p>',
+    '<h3>When the vintage was warm</h3>',
+    '<p>Warm years tend to open sooner and close sooner. Pull the window a year or two forward.</p>',
+    '<blockquote><p>Open one bottle early, write down what you thought, and let that guide the rest of the case.</p></blockquote>',
+    '<table><thead><tr><th>Style</th><th>Typical window</th></tr></thead><tbody>',
+    '<tr><td>Crisp white</td><td>1 to 4 years</td></tr><tr><td>Classic red</td><td>5 to 15 years</td></tr>',
+    '<tr><td colspan="2">Fortified wines can go for decades.</td></tr></tbody></table>',
+    '<aside class="post-attribution"><p>Written for the smoke test. Every name here is made up.</p></aside>',
+  ].join('');
+  for (const p of [
+    { slug: 'when-to-open-a-bottle', title: 'When to open a bottle: reading the drink window', tags: ['cellaring', 'drink window'],
+      excerpt: 'A drink window is a range of years, not a date. How to read one, and when to move it.', content: ARTICLE, publishedAt: daysAgo(3) },
+    { slug: 'organising-a-small-cellar', title: 'Organising a small cellar with two racks', tags: ['racks'],
+      excerpt: 'Put what you drink soon at eye level and the long keepers at the back.', content: '<p>Put what you drink soon at eye level and the long keepers at the back.</p>', publishedAt: daysAgo(20) },
+  ]) {
+    await findOrCreate(BlogPost, { slug: p.slug }, { ...p, author: admin._id, status: 'published' }, `Blog post: ${p.title}`);
+  }
 }
 
 async function seed() {
