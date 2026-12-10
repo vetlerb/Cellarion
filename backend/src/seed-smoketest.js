@@ -227,7 +227,7 @@ const PROFILES = [
 const DEMO_BOTTLES = [
   { wine: 'barolo', vintage: Y - 7, count: 6, price: 129, currency: 'USD', bought: [Y - 2, 3, 14], where: 'Downtown Wine Merchants', rack: ['Main Rack', 1] },
   { wine: 'barolo', vintage: Y - 5, count: 6, price: 135, currency: 'USD', status: 'ordered', expected: 2 },
-  { wine: 'chablis', vintage: Y - 8, count: 1, price: 38, currency: 'EUR', where: 'Rue des Vignes, Chablis', status: 'ordered', expected: 1 },  // a single bottle on order: no count field
+  { wine: 'chablis', vintage: Y - 8, count: 1, price: 92, currency: 'EUR', where: 'Downtown Wine Merchants', status: 'ordered', expected: 1 },  // a single bottle on order: no count field
   { wine: 'cdp', vintage: Y - 10, count: 3, price: 65, currency: 'EUR', rating: 4.5, bought: [Y - 6, 9, 2], rack: ['Main Rack', 9], opened: true },
   { wine: 'cdp', vintage: Y - 10, count: 1, price: 65, currency: 'EUR', status: 'drank', consumed: 12, consumedRating: 4.5, consumedNote: 'Lovely with the lamb on Sunday.' },
   { wine: 'rioja', vintage: Y - 16, count: 2, price: 58, currency: 'EUR', rating: 94, ratingScale: '100', rack: ['Main Rack', 13] },
