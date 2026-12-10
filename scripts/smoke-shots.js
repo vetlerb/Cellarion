@@ -35,6 +35,8 @@
 // Til skjermbilder i en PR: SMOKE_SCALE=2 gir skarpe bilder, og SMOKE_CLIP=700 tar
 // bare de øverste 700 px av skjermen, uten bunnmenyen på telefon. Bruk dem bare
 // med `shoot after` (eller en egen mappe), ikke til sammenligningen.
+// Uten SMOKE_CLIP gjøres vinduet like høyt som siden før bildet tas, så faste
+// elementer som bunnmenyen står nederst og ikke midt over innholdet.
 // SMOKE_TARGETS=desktop (eller phone) tar bare den ene bredden, for eksempel når
 // en kjøring stoppet halvveis. Bildene som allerede er tatt, blir liggende.
 //
@@ -134,10 +136,19 @@ async function shoot(name, routes) {
         await settle(page);
         const file = path.join(out, `${slug(route)}__${target}__${theme}.png`);
         const vp = page.viewportSize();
-        const shape = CLIP
-          ? { clip: { x: 0, y: 0, width: vp.width, height: Math.min(CLIP, vp.height) } }
-          : { fullPage: true };
-        await page.screenshot({ path: file, ...shape, animations: 'disabled', caret: 'hide' });
+        if (CLIP) {
+          await page.screenshot({ path: file, clip: { x: 0, y: 0, width: vp.width, height: Math.min(CLIP, vp.height) }, animations: 'disabled', caret: 'hide' });
+        } else {
+          // A full-page shot keeps fixed elements (the bottom menu, the add
+          // button) where they are in the first screen, so they cover the middle
+          // of a long page. Make the window as tall as the page instead, so they
+          // sit at the bottom as after scrolling down, then put it back.
+          const h = await page.evaluate(() => document.documentElement.scrollHeight);
+          await page.setViewportSize({ width: vp.width, height: Math.max(h, vp.height) });
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: file, animations: 'disabled', caret: 'hide' });
+          await page.setViewportSize(vp);
+        }
         console.log('  ', path.relative(process.cwd(), file));
       }
     }
