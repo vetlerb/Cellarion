@@ -71,6 +71,7 @@ const WineCorrectionProposal = require('./models/WineCorrectionProposal');
 const PriceTrackingRequest = require('./models/PriceTrackingRequest');
 const WineOwnerInquiry = require('./models/WineOwnerInquiry');
 const BlogPost = require('./models/BlogPost');
+const AuditLog = require('./models/AuditLog');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 const Y = new Date().getFullYear();
@@ -387,6 +388,43 @@ async function seedExtras({ user, admin, wines, demo, second }) {
         tasting: { overall: 'Classic and austere.' } },
     ]);
     console.log('  Reviews: 3');
+  }
+
+  // The cellar's audit log: one row for each kind of action the page draws an
+  // icon for, and a few security rows for the admin audit tab.
+  if (!await AuditLog.exists({ 'resource.cellarId': demo._id })) {
+    const bottle = await Bottle.findOne({ cellar: demo._id }).sort({ _id: 1 }).select('_id');
+    const by = { userId: user._id, role: 'user', ipAddress: '10.0.0.12' };
+    const row = (action, hoursAgo, detail = {}) => ({
+      action, actor: by, detail, timestamp: new Date(Date.now() - hoursAgo * 3600000),
+      resource: { type: action.startsWith('cellar.') ? 'cellar' : 'bottle', id: action.startsWith('cellar.') ? demo._id : bottle._id, cellarId: demo._id },
+    });
+    await AuditLog.create([
+      row('bottle.add', 1, { wineName: wines.rioja.name, vintage: Y - 16 }),
+      row('bottle.update', 3, { changes: { price: { from: 32, to: 38 }, location: { from: '', to: 'Top shelf' } } }),
+      row('bottle.consume', 6, { reason: 'drank' }),
+      row('bottle.move.out', 9, { wineName: wines.pinot.name, vintage: Y - 12, toCellarName: second.name }),
+      row('bottle.move.in', 10, { wineName: wines.chablis.name, vintage: Y - 3, fromCellarName: second.name }),
+      row('bottle.bulk_move', 12, { moved: 4, requested: 4 }),
+      row('bottle.bulk_update', 20, { done: 3, requested: 3, fields: ['location'] }),
+      row('bottle.bulk_consume', 26, { done: 2, requested: 2, reason: 'gifted' }),
+      row('bottle.restore', 30),
+      row('bottle.arrive', 40),
+      row('bottle.arrive.undo', 41),
+      row('bottle.bulk_arrive', 48, { done: 6, requested: 6 }),
+      row('bottle.change_wine', 55, { fromWine: 'Rioja Crianza', toWine: wines.rioja.name, vintage: Y - 16 }),
+      row('bottle.import', 70),
+      row('image.attach', 72, { via: 'web' }),
+      row('bottle.delete', 80),
+      row('cellar.share.add', 96, { sharedWith: 'marta.lind@example.com', role: 'viewer' }),
+      row('cellar.share.update', 100, { from: 'viewer', to: 'editor' }),
+      row('cellar.share.remove', 120, { sharedWith: 'marta.lind@example.com' }),
+    ]);
+    await AuditLog.create([
+      { action: 'auth.login.failed', actor: { role: 'anonymous', ipAddress: '203.0.113.45' }, detail: { username: 'olsen.h' }, timestamp: daysAgo(1) },
+      { action: 'auth.account_locked', actor: { role: 'anonymous', ipAddress: '203.0.113.45' }, detail: { username: 'olsen.h' }, timestamp: daysAgo(1) },
+    ]);
+    console.log('  Audit log: 19 cellar rows, 2 security rows');
   }
 
   if (!await Notification.exists({ user: user._id })) {
