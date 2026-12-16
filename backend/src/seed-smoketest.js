@@ -554,20 +554,20 @@ async function seedExtras({ user, admin, wines, demo, second }) {
   // photo of a vintage, for the admin's images-by-wine page. The files are
   // drawn here, since the smoke data has no photos otherwise.
   const dir = '/app/uploads/processed';
-  const label = (title, year, bg) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400">
+  // Shapes only: the backend image has no fonts, so text would draw as boxes.
+  const label = (bg, band) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400">
     <rect width="300" height="400" fill="${bg}"/><rect x="40" y="90" width="220" height="220" fill="#f4ecd8" stroke="#5a1e24" stroke-width="4"/>
-    <text x="150" y="160" font-family="serif" font-size="22" text-anchor="middle" fill="#5a1e24">${title}</text>
-    <text x="150" y="200" font-family="serif" font-size="16" text-anchor="middle" fill="#5a1e24">Monprivato</text>
-    <text x="150" y="260" font-family="serif" font-size="28" text-anchor="middle" fill="#5a1e24">${year}</text></svg>`);
+    <rect x="80" y="140" width="140" height="14" fill="#5a1e24"/><rect x="100" y="175" width="100" height="8" fill="#8a5a4a"/>
+    <rect x="70" y="240" width="160" height="22" fill="${band}"/></svg>`);
   const photos = [
-    { file: 'smoke-barolo-front.png', svg: label('Barolo', 'Riserva', '#3b2a22'), assignedToWine: true, vintage: null },
-    { file: 'smoke-barolo-vintage.png', svg: label('Barolo', String(Y - 7), '#4a3a30'), assignedToVintage: true, vintage: String(Y - 7) },
+    { file: 'smoke-barolo-front.png', svg: label('#3b2a22', '#b08d57'), assignedToWine: true, vintage: null },
+    { file: 'smoke-barolo-vintage.png', svg: label('#4a3a30', '#7a2e38'), assignedToVintage: true, vintage: String(Y - 7) },
   ];
   if (fs.existsSync(path.dirname(dir))) {
     fs.mkdirSync(dir, { recursive: true });
     for (const p of photos) {
       const url = `/api/uploads/processed/${p.file}`;
-      if (!fs.existsSync(path.join(dir, p.file))) await sharp(p.svg).png().toFile(path.join(dir, p.file));
+      await sharp(p.svg).png().toFile(path.join(dir, p.file));
       await findOrCreate(BottleImage, { processedUrl: url }, {
         wineDefinition: wines.barolo._id, uploadedBy: user._id, originalUrl: url, processedUrl: url,
         status: 'approved', visibility: 'public', reviewedBy: admin._id, reviewedAt: daysAgo(6),
