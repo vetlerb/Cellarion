@@ -736,12 +736,12 @@ async function seed() {
 
   const wishes = [
     { wine: 'barolo', vintage: String(Y - 4), priority: 'high', notes: 'Look for it in the autumn release.' },
-    { wine: 'sauternes', vintage: String(Y - 9), priority: 'medium' },
-    { wine: 'chablis', vintage: String(Y - 3), priority: 'low', notes: 'Only if the price is right.' },
+    { wine: 'sauternes', vintage: String(Y - 9), priority: 'medium', shopUrl: 'https://www.kjellerbutikken.no/vin/sauternes-premier-cru' },
+    { wine: 'chablis', vintage: String(Y - 3), priority: 'low', notes: 'Only if the price is right.', shopUrl: 'https://www.vinhandelen-paa-nordre-hovedgate.no/hvitvin/chablis' },
   ];
   for (const w of wishes) {
     await findOrCreate(WishlistItem, { user: user._id, wineDefinition: wines[w.wine]._id },
-      { user: user._id, wineDefinition: wines[w.wine]._id, vintage: w.vintage, priority: w.priority, notes: w.notes },
+      { user: user._id, wineDefinition: wines[w.wine]._id, vintage: w.vintage, priority: w.priority, notes: w.notes, shopUrl: w.shopUrl },
       `Wishlist: ${wines[w.wine].name} ${w.vintage}`);
   }
 
