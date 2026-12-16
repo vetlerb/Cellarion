@@ -74,6 +74,7 @@ const PriceTrackingRequest = require('./models/PriceTrackingRequest');
 const WineOwnerInquiry = require('./models/WineOwnerInquiry');
 const BlogPost = require('./models/BlogPost');
 const AuditLog = require('./models/AuditLog');
+const CellarLayout = require('./models/CellarLayout');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 const Y = new Date().getFullYear();
@@ -656,6 +657,28 @@ async function seed() {
   const demo = await Cellar.findOne({ user: user._id, name: 'Demo Cellar', deletedAt: null })
     || await Cellar.create({ name: 'Demo Cellar', user: user._id });
   await fillCellar(demo, user, DEMO_RACKS, DEMO_BOTTLES, wines);
+
+  // The demo cellar's room has its three racks standing in a row, so the 3D
+  // room shows racks and its search bar. Main Rack carries an NFC tag, so the
+  // rack header's NFC button shows its linked state.
+  if (!await CellarLayout.exists({ cellar: demo._id })) {
+    const placed = await Rack.find({ cellar: demo._id, deletedAt: null, name: { $in: DEMO_RACKS.map(r => r.name) } });
+    await CellarLayout.create({
+      cellar: demo._id,
+      roomDimensions: { width: 6, depth: 5, height: 2.5 },
+      rackPlacements: DEMO_RACKS.map((spec, i) => ({
+        rack: placed.find(r => r.name === spec.name)._id,
+        position: { x: -2 + i * 2, y: 0, z: -1.5 },
+        rotation: 0,
+        wall: 'none',
+      })),
+    });
+    console.log('  Room: Demo Cellar with three racks placed');
+  }
+  const tagged = await Rack.updateOne(
+    { cellar: demo._id, name: 'Main Rack', deletedAt: null, rfidTag: { $in: [null, ''] } },
+    { $set: { rfidTag: '04A2B7C91E5D80' } });
+  if (tagged.modifiedCount) console.log('  NFC tag: Demo Cellar › Main Rack');
 
   const second = await findOrCreate(Cellar, { user: user._id, name: 'Second Cellar', deletedAt: null },
     { name: 'Second Cellar', description: 'A small second cellar', user: user._id }, 'Cellar: Second Cellar');
