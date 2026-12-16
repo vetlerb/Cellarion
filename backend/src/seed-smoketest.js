@@ -75,6 +75,10 @@ const WineOwnerInquiry = require('./models/WineOwnerInquiry');
 const BlogPost = require('./models/BlogPost');
 const AuditLog = require('./models/AuditLog');
 const CellarLayout = require('./models/CellarLayout');
+const BottleImage = require('./models/BottleImage');
+const fs = require('fs');
+const path = require('path');
+const sharp = require('sharp');
 
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/winecellar';
 const Y = new Date().getFullYear();
@@ -477,6 +481,13 @@ async function seedExtras({ user, admin, wines, demo, second }) {
     replies: [{ author: 'admin', by: admin._id, message: 'Use select mode on the cellar page, then Move on the toolbar at the bottom.', createdAt: daysAgo(10) }],
   }, 'Support ticket: Moving bottles between racks');
 
+  // A beta ticket tied to a feature, so the support queue shows the feature
+  // filter chip after a click on the ticket's feature.
+  await findOrCreate(SupportTicket, { user: user._id, subject: 'Wall rack: slots shift after a resize' }, {
+    user: user._id, category: 'beta', feature: 'wallRack', subject: 'Wall rack: slots shift after a resize', status: 'open',
+    message: 'When I make the wall rack one column wider, the bottles in the last column move one slot to the left.',
+  }, 'Support ticket: beta feedback on the wall rack');
+
   await findOrCreate(WineRequest, { user: user._id, wineName: 'Etna Rosso' }, {
     user: user._id, requestType: 'new_wine', wineName: 'Etna Rosso', producer: 'An Example Estate',
     hints: { country: 'Italy', region: 'Sicily', type: 'red' },
@@ -538,6 +549,32 @@ async function seedExtras({ user, admin, wines, demo, second }) {
   await askAbout(wines.cdr, 'Does the back label give the grape blend? We have Grenache and Syrah, but not the shares.', null);
   await askAbout(wines.rioja, 'Is the alcohol on the label 13.5% or 14%? Two sources disagree.',
     '13.5% on my bottle, printed at the bottom of the front label.');
+
+  // Two label photos of the Barolo, one the wine's picture and one the
+  // photo of a vintage, for the admin's images-by-wine page. The files are
+  // drawn here, since the smoke data has no photos otherwise.
+  const dir = '/app/uploads/processed';
+  const label = (title, year, bg) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400">
+    <rect width="300" height="400" fill="${bg}"/><rect x="40" y="90" width="220" height="220" fill="#f4ecd8" stroke="#5a1e24" stroke-width="4"/>
+    <text x="150" y="160" font-family="serif" font-size="22" text-anchor="middle" fill="#5a1e24">${title}</text>
+    <text x="150" y="200" font-family="serif" font-size="16" text-anchor="middle" fill="#5a1e24">Monprivato</text>
+    <text x="150" y="260" font-family="serif" font-size="28" text-anchor="middle" fill="#5a1e24">${year}</text></svg>`);
+  const photos = [
+    { file: 'smoke-barolo-front.png', svg: label('Barolo', 'Riserva', '#3b2a22'), assignedToWine: true, vintage: null },
+    { file: 'smoke-barolo-vintage.png', svg: label('Barolo', String(Y - 7), '#4a3a30'), assignedToVintage: true, vintage: String(Y - 7) },
+  ];
+  if (fs.existsSync(path.dirname(dir))) {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const p of photos) {
+      const url = `/api/uploads/processed/${p.file}`;
+      if (!fs.existsSync(path.join(dir, p.file))) await sharp(p.svg).png().toFile(path.join(dir, p.file));
+      await findOrCreate(BottleImage, { processedUrl: url }, {
+        wineDefinition: wines.barolo._id, uploadedBy: user._id, originalUrl: url, processedUrl: url,
+        status: 'approved', visibility: 'public', reviewedBy: admin._id, reviewedAt: daysAgo(6),
+        assignedToWine: !!p.assignedToWine, assignedToVintage: !!p.assignedToVintage, vintage: p.vintage,
+      }, `Wine photo: ${p.file}`);
+    }
+  }
 
   // Two published blog posts by the admin, one with every block the article
   // styles (headings, a quote, a table and an attribution), for the blog list,
