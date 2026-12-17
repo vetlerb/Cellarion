@@ -545,12 +545,12 @@ function AddToWishlist() {
     <div key={`registry-${item.registryId}`} className="wine-row registry-wine-row" onClick={() => handleAdoptRegistry(item)} role="button" tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleAdoptRegistry(item); } }}>
       <WineImage image={item.image} alt={item.name} className="wine-row-image" wrapClass="wine-row-img-wrap" wineType={swatchType(item)} placeholder="wine-row-placeholder" />
       <div className="wine-info">
-        <h3>{item.name} <span className="registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
+        <h3>{item.name} <span className="badge registry-badge">{t('addToWishlist.registryBadge', 'shared registry')}</span></h3>
         <p className="producer">{item.producer}</p>
         <div className="wine-meta">
           {item.country && <span className="wine-meta-place">{item.country}</span>}
           {item.region && <span className="wine-meta-place">{item.region}</span>}
-          {(item.type || item.nonWine) && <span className={`wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
+          {(item.type || item.nonWine) && <span className={`badge wine-type-pill ${swatchType(item)}`}>{wineTypeLabel(item, t)}</span>}
         </div>
         {item.grapes?.length > 0 && (
           <p className="wine-grapes">{item.grapes.join(', ')}</p>
@@ -573,7 +573,7 @@ function AddToWishlist() {
         <div className="wine-meta">
           {wine.country?.name && <span className="wine-meta-place">{taxonomyName(wine.country, taxonomyNames)}</span>}
           {wine.region && <span className="wine-meta-place">{taxonomyName(wine.region, taxonomyNames)}</span>}
-          <span className={`wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
+          <span className={`badge wine-type-pill ${swatchType(wine, '')}`}>{wineTypeLabel(wine, t)}</span>
         </div>
         {wine.grapes?.length > 0 && (
           <p className="wine-grapes">{wine.grapes.map(g => g.displayName || g.name).join(', ')}</p>
@@ -784,7 +784,7 @@ function AddToWishlist() {
                   {scanResult.extracted.country && <span className="wine-meta-place">{scanResult.extracted.country}</span>}
                   {scanResult.extracted.region && <span className="wine-meta-place">{scanResult.extracted.region}</span>}
                   {scanResult.extracted.appellation && <span className="wine-meta-place">{scanResult.extracted.appellation}</span>}
-                  <span className={`wine-type-pill ${scanResult.extracted.type || 'unknown'}`}>
+                  <span className={`badge wine-type-pill ${scanResult.extracted.type || 'unknown'}`}>
                     {scanResult.extracted.type || t('common.unknown')}
                   </span>
                 </div>
@@ -970,7 +970,7 @@ function AddToWishlist() {
                           {countryName && <span className="wine-meta-place">{countryName}</span>}
                           {regionName && <span className="wine-meta-place">{regionName}</span>}
                           {card.appellation && <span className="wine-meta-place">{card.appellation}</span>}
-                          <span className={`wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
+                          <span className={`badge wine-type-pill ${swatchType(card, 'unknown')}`}>{wineTypeLabel(card, t) || t('common.unknown')}</span>
                         </div>
                         {grapeNames.length > 0 && (
                           <p className="wine-grapes">{grapeNames.join(', ')}</p>

@@ -297,7 +297,7 @@ function Wishlist() {
                   <div className="wishlist-item-body">
                     <div className="wishlist-item-top">
                       <h3 className="wishlist-item-name">{wd?.name}</h3>
-                      <span className={`wishlist-priority-badge priority-${item.priority}`}>
+                      <span className={`badge wishlist-priority-badge priority-${item.priority}`}>
                         {t(PRIORITY_KEYS[item.priority])}
                       </span>
                     </div>
@@ -305,7 +305,7 @@ function Wishlist() {
                     <div className="wine-meta">
                       {wd?.country?.name && <span className="wine-meta-place">{taxonomyName(wd.country, taxonomyNames)}</span>}
                       {wd?.region?.name && <span className="wine-meta-place">{taxonomyName(wd.region, taxonomyNames)}</span>}
-                      {(wd?.type || wd?.nonWine) && <span className={`wine-type-pill ${swatchType(wd)}`}>{wineTypeLabel(wd, t)}</span>}
+                      {(wd?.type || wd?.nonWine) && <span className={`badge wine-type-pill ${swatchType(wd)}`}>{wineTypeLabel(wd, t)}</span>}
                     </div>
                     {item.vintage && <span className="wishlist-item-vintage">{t('wishlist.vintageLine', { vintage: formatVintage(item.vintage, t) })}</span>}
                     {item.notes && <p className="wishlist-item-notes">{item.notes}</p>}
