@@ -229,7 +229,7 @@ function PriceCard({ item, defaultCurrency, userCurrency, rates, onSaved }) {
               <span className="sp-last-age"> · {timeAgo(item.latestPrice.setAt)}</span>
             </span>
           ) : (
-            <span className="somm-status-pill pending">{t('somm.prices.noHistory')}</span>
+            <span className="badge somm-status-pill pending">{t('somm.prices.noHistory')}</span>
           )}
           {item.bottleCount > 1 && (
             <span className="sp-bottle-count">{t('somm.prices.bottle', { count: item.bottleCount })}</span>

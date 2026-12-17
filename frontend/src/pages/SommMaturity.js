@@ -326,7 +326,7 @@ function ProfileCard({ profile, isPending, onSaved, onReset, onRemoved }) {
           {phase ? (
             <span className={`badge maturity-badge maturity-badge--${phase.status}`}>{maturityBadgeText(phase, t)}</span>
           ) : (
-            <span className={`somm-status-pill ${profile.status}`}>
+            <span className={`badge somm-status-pill ${profile.status}`}>
               {profile.status === 'pending' ? t('somm.maturity.statusPending') : t('somm.maturity.statusReviewed')}
             </span>
           )}
