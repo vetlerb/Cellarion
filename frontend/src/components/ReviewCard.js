@@ -1,6 +1,7 @@
 import { useState, useRef, useLayoutEffect, Suspense } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { wineTypeLabel } from '../utils/wineColour';
 import { useAuth } from '../contexts/AuthContext';
 import RatingDisplay from './RatingDisplay';
 import { toggleLike, deleteReview } from '../api/reviews';
@@ -114,7 +115,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
             <span className="review-card__vintage">{formatVintage(review.vintage, t)}</span>
           )}
           {review.visibility === 'private' && (
-            <span className="review-card__private-badge">{t('reviews.privateBadge', 'Private')}</span>
+            <span className="badge review-card__private-badge">{t('reviews.privateBadge', 'Private')}</span>
           )}
           <span className="review-card__time" title={formatDate(review.createdAt)}>
             {timeAgo(review.createdAt)}
@@ -131,7 +132,7 @@ export default function ReviewCard({ review, showWine = true, onUpdate, onDelete
 
       {showWine && wine.name && (
         <div className="review-card__wine">
-          <span className="review-card__wine-type">{wine.type}</span>
+          <span className="badge review-card__wine-type">{wineTypeLabel(wine, t)}</span>
           <span className="review-card__wine-name">{wine.name}</span>
           {wine.producer && <span className="review-card__wine-producer">by {wine.producer}</span>}
           {wine.country?.name && <span className="review-card__wine-country">{taxonomyName(wine.country, taxonomyNames)}</span>}

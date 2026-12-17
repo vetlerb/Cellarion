@@ -68,11 +68,7 @@
 }
 
 .taxonomy-badge {
-  font: var(--text-badge);
-  display: inline-block;
   margin-left: 0.5rem;
-  padding: 0.15rem 0.45rem;
-  border-radius: var(--radius-md);
   background: var(--color-border);
   color: var(--color-text-muted);
   vertical-align: middle;

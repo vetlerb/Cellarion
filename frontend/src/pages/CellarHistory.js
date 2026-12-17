@@ -490,7 +490,7 @@ function CellarHistory() {
       {activeChips.length > 0 && (
         <div className="active-filters-row">
           {activeChips.map((chip, i) => (
-            <span key={`${chip.key}-${chip.value}-${i}`} className="active-filter-chip">
+            <span key={`${chip.key}-${chip.value}-${i}`} className="chip active-filter-chip">
               {chip.label}
               <button type="button" className="active-filter-chip-remove" onClick={() => removeChip(chip)} aria-label={t('cellarDetail.removeFilterAria', { label: chip.label })}>×</button>
             </span>
@@ -689,7 +689,7 @@ function HistoryBottleCard({ bottle, cellarId, showCellarBadge = false, canEdit 
             {bottle.price > 0 && <span>{t('history.paidLabel')} {formatPrice(bottle.price)} {bottle.currency}</span>}
           </div>
           {cellarBadge && (
-            <span className="history-cellar-badge">
+            <span className="badge history-cellar-badge">
               <span
                 className="history-cellar-badge-dot"
                 style={bottle.cellarColor ? { background: bottle.cellarColor } : undefined}

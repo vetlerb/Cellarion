@@ -138,7 +138,7 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
             <span className="reply-card__author-name">{authorName}</span>
           </Link>
           <span className="reply-card__time">{timeAgo(reply.createdAt)}</span>
-          <span className="reply-card__deleted-badge">{t('discussions.removed')}</span>
+          <span className="badge reply-card__deleted-badge">{t('discussions.removed')}</span>
         </div>
 
         <div className="reply-card__body reply-card__body--deleted">
@@ -207,7 +207,7 @@ export default function ReplyCard({ reply, discussionId, onReply, onEdit, onDele
               <button
                 key={r.kind}
                 type="button"
-                className={`reaction-chip ${mine ? 'is-mine' : ''}`}
+                className={`chip reaction-chip ${mine ? 'is-mine' : ''}`}
                 onClick={user ? () => handleReact(r.kind) : undefined}
                 disabled={!user}
                 title={t(r.labelKey)}

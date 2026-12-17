@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { wineTypeLabel } from '../utils/wineColour';
 import { useAuth } from '../contexts/AuthContext';
 import { searchWines } from '../api/wines';
 import './WineSearchPicker.css';
@@ -168,9 +169,9 @@ export default function WineSearchPicker({ selected, onSelect, placeholder, incl
                 </span>
               </div>
               {wine.nonWine ? (
-                <span className="own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
+                <span className="badge own-hidden-pill" title={t('wineSearchPicker.onlyInYourCellarTitle')}>{t('wineSearchPicker.onlyInYourCellar')}</span>
               ) : wine.type && (
-                <span className={`wine-search-picker__option-type ${wine.type}`}>{wine.type}</span>
+                <span className={`badge wine-search-picker__option-type ${wine.type}`}>{wineTypeLabel(wine, t)}</span>
               )}
             </li>
           ))}
