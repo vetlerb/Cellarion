@@ -348,6 +348,23 @@ async function seedExtras({ user, admin, wines, demo, second }) {
   await findOrCreate(Cellar, { user: user._id, name: 'Empty Cellar', deletedAt: null },
     { name: 'Empty Cellar', description: 'Nothing here yet', user: user._id }, 'Cellar: Empty Cellar');
 
+  // Two of admin's cellars shared with the user, so the Cellars list shows the
+  // editor and viewer badges.
+  for (const [name, description, role] of [
+    ['Tasting Room', 'Bottles for the monthly tasting group', 'editor'],
+    ['Office Wine Fridge', 'Whites and bubbles for the office', 'viewer'],
+  ]) {
+    const shared = await findOrCreate(Cellar, { user: admin._id, name, deletedAt: null },
+      { name, description, user: admin._id, members: [{ user: user._id, role }] }, `Cellar: ${name} (shared, ${role})`);
+    if (!shared.members?.some(m => String(m.user) === String(user._id))) {
+      await Cellar.updateOne({ _id: shared._id }, { $push: { members: { user: user._id, role } } });
+    }
+  }
+
+  // Admin also moderates, so the admin's discussion posts carry the Mod badge
+  // next to the Admin badge.
+  await User.updateOne({ _id: admin._id, roles: { $ne: 'moderator' } }, { $push: { roles: 'moderator' } });
+
   // Value history: the first of each month for the last twelve months, in USD.
   const now = new Date();
   for (const [cellar, base, step, count] of [[demo, 2400, 85, 30], [second, 160, 6, 3]]) {
