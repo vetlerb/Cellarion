@@ -241,7 +241,7 @@ const DEMO_BOTTLES = [
   { wine: 'rioja', vintage: Y - 16, count: 2, price: 58, currency: 'EUR', rating: 94, ratingScale: '100', rack: ['Main Rack', 13] },
   { wine: 'rioja', vintage: Y - 16, count: 1, price: 58, currency: 'EUR', status: 'sold', consumed: 40 },
   { wine: 'pinot', vintage: Y - 12, count: 1, price: 29, currency: 'EUR', rack: ['Main Rack', 17] },
-  { wine: 'riesling', vintage: Y - 6, count: 4, price: 42, currency: 'EUR', rating: 4, rack: ['Wine Fridge', 1] },
+  { wine: 'riesling', vintage: Y - 6, count: 4, price: 42, currency: 'EUR', rating: 4, rack: ['Wine Fridge', 1], bought: [Y - 1, 6, 8], where: 'Weinhaus am Markt', url: 'https://shop.example.com/riesling-kabinett', occasion: 'Anniversary dinner in May' },
   { wine: 'riesling', vintage: Y - 6, count: 1, size: '1500ml', price: 95, currency: 'EUR', rack: ['Wine Fridge', 5] },
   { wine: 'chablis', vintage: Y - 8, count: 2, price: 89, currency: 'EUR', rack: ['Wine Fridge', 7] },
   { wine: 'champagne', vintage: 'NV', count: 3, price: 55, currency: 'USD', bought: [Y - 1, 11, 20], rack: ['Wine Fridge', 10] },
@@ -284,6 +284,15 @@ async function fillCellar(cellar, user, racksSpec, bottlesSpec, wines) {
 
   const ourWines = Object.values(wines).map(w => w._id);
   if (await Bottle.exists({ cellar: cellar._id, wineDefinition: { $in: ourWines } })) {
+    // Purchase link and occasion came later: fill them in on a database
+    // seeded before them.
+    for (const spec of bottlesSpec.filter(s => s.url || s.occasion)) {
+      const res = await Bottle.updateMany(
+        { cellar: cellar._id, wineDefinition: wines[spec.wine]._id, vintage: String(spec.vintage),
+          bottleSize: spec.size || '750ml', status: 'active', occasion: { $in: [null, ''] } },
+        { $set: { purchaseUrl: spec.url, occasion: spec.occasion, purchaseLocation: spec.where } });
+      if (res.modifiedCount) console.log(`  Bottles: ${cellar.name} › ${spec.wine} ${spec.vintage}: purchase link and occasion added`);
+    }
     console.log(`  Bottles in ${cellar.name} already seeded, skipped`);
     return;
   }
@@ -305,6 +314,8 @@ async function fillCellar(cellar, user, racksSpec, bottlesSpec, wines) {
       if (spec.rating != null) { doc.rating = spec.rating; doc.ratingScale = spec.ratingScale || '5'; }
       if (spec.bought) doc.purchaseDate = new Date(Date.UTC(spec.bought[0], spec.bought[1] - 1, spec.bought[2], 12));
       if (spec.where) doc.purchaseLocation = spec.where;
+      if (spec.url) doc.purchaseUrl = spec.url;
+      if (spec.occasion) doc.occasion = spec.occasion;
       if (status === 'ordered') {
         const d = new Date();
         doc.expectedArrival = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + spec.expected, 1, 12));
