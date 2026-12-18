@@ -623,9 +623,15 @@ router.post('/scan-label', requireAuth, aiBurstLimiter, asyncHandler(async (req,
     // curator wants the untouched frame). Best-effort: a storage failure
     // returns null and the scan still succeeds. Demo accounts never reach here
     // (tryDebitAi refuses them above), so no throwaway account writes files.
+    // Self-hosted with the Registry Bridge: the shared registry's wines for
+    // this label, when nothing here that is a registry copy matched it. The
+    // member picks one (POST /api/bridge/adopt); none is ever taken silently.
+    // Started before the photo is stored so the two waits overlap; it never throws.
+    const registryWinesP = registryBridge.registryAlternatives(extracted, match?.wine);
     const scanImage = await persistLabelScan({ buffer: safeBuffer, userId: req.user.id, side: 'front' });
+    const registryWines = await registryWinesP;
 
-    res.json({ extracted, match: scanMatchPayload(match, req.user.roles), labelImage, scanImageId: scanImage ? String(scanImage._id) : null });
+    res.json({ extracted, match: scanMatchPayload(match, req.user.roles), registryWines, labelImage, scanImageId: scanImage ? String(scanImage._id) : null });
   } catch (err) {
     console.error('Label scan match error:', err.message);
     res.status(500).json({ error: 'Label scan failed' });
@@ -780,13 +786,17 @@ router.post('/scan-label-back', requireAuth, aiBurstLimiter, asyncHandler(async 
     await flagSuspectProducer(merged, { match });
 
     // side:'back' so a curator shown two frames is told which is which.
+    // The shared registry's wines for the merged identity, as the front scan.
+    const registryWinesP = registryBridge.registryAlternatives(merged, match?.wine);
     const backScan = await persistLabelScan({ buffer: safeBack, userId: req.user.id, side: 'back' });
+    const registryWines = await registryWinesP;
 
     res.json({
       merged,
       conflicts,
       filled,
       match: scanMatchPayload(match, req.user.roles),
+      registryWines,
       backScanImageId: backScan ? String(backScan._id) : null,
       // Echoed, not re-derived: the client threads both ids into the commit,
       // and this keeps the two halves of that payload coming from one response.
