@@ -670,6 +670,18 @@ async function seed() {
       { name, normalizedName, synonyms: [], createdBy: admin._id }, `Grape: ${name}`);
   }
 
+  // Skin colour for every grape in the demo and smoke data, as the taxonomy
+  // enrichment sets it in production (the grape chart on Statistics uses it).
+  // Only grapes without a colour are touched.
+  const SKIN = {
+    Red: ['Cabernet Sauvignon', 'Merlot', 'Cabernet Franc', 'Petit Verdot', 'Nebbiolo', 'Grenache', 'Syrah',
+      'Mourvèdre', 'Tempranillo', 'Graciano', 'Pinot Noir', 'Pinot Meunier', 'Cinsault', 'Touriga Nacional', 'Touriga Franca'],
+    White: ['Sauvignon Blanc', 'Riesling', 'Chardonnay', 'Sémillon'],
+  };
+  for (const [color, names] of Object.entries(SKIN)) {
+    await Grape.updateMany({ name: { $in: names }, color: null }, { $set: { color } });
+  }
+
   const wines = {};
   for (const w of WINES) {
     const normalizedKey = generateWineKey(w.name, w.producer, w.appellation || '');
