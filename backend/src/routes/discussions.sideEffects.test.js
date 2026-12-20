@@ -63,7 +63,14 @@ jest.mock('../models/DiscussionRead', () => ({ find: jest.fn(), findOneAndUpdate
 jest.mock('../models/DiscussionReaction', () => ({ find: jest.fn(), REACTION_KINDS: [] }));
 jest.mock('../models/DiscussionWatch', () => ({ updateOne: jest.fn(), find: jest.fn() }));
 jest.mock('../models/DiscussionReport', () => ({ find: jest.fn() }));
-jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/User', () => ({ findById: jest.fn(), find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { community: { reply: { message: '{{who}} svarte i «{{discussion}}» (test)' } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/WineDefinition', () => ({ exists: jest.fn(), findOne: jest.fn() }));
 jest.mock('../models/BlogPost', () => ({ findOne: jest.fn() }));
 
@@ -161,6 +168,16 @@ describe('creating a reply', () => {
     const items = createNotifications.mock.calls[0][0];
     expect(items).toEqual([expect.objectContaining({ userId: OP_ID, message: 'Someone replied to "Barolo 2016 now?"' })]);
     expect(errorSpy).toHaveBeenCalled();
+  });
+
+  test('the OP reads it in their own language, English per key where it is missing', async () => {
+    require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: OP_ID, preferences: { language: 'nb' } }] }) });
+    const res = await newReply();
+
+    expect(res.status).toBe(201);
+    const [item] = createNotifications.mock.calls[0][0];
+    expect(item).toMatchObject({ userId: OP_ID, title: 'New reply to your discussion', message: 'anna svarte i «Barolo 2016 now?» (test)' });
+    expect(item.text).toBeUndefined();
   });
 
   test('a failed populate after the save still answers 201 with the reply', async () => {

@@ -31,7 +31,14 @@ jest.mock('../models/JournalEntry', () => ({
   findOneAndDelete: jest.fn(),
 }));
 jest.mock('../models/Bottle', () => ({ find: jest.fn() }));
-jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/User', () => ({ findById: jest.fn(), find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { community: { journalMention: { message: '{{who}} nevnte deg i «{{entry}}» (test)', untitled: 'Uten tittel (test)' } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn() }));
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../services/notifications', () => ({ createNotification: jest.fn() }));
@@ -347,6 +354,26 @@ describe('POST /api/journal response redaction (old rows / create echo)', () => 
     // erasure can remove the notification on the mentioner's deletion.
     expect(createNotification).toHaveBeenCalledWith(
       PRIVATE_USER, 'journal_mention', 'Journal Mention', expect.any(String), null, undefined, expect.any(String)
+    );
+  });
+});
+
+describe('the journal mention is in the tagged member\'s language', () => {
+  test('their language, with "untitled" translated; the title untranslated there is English', async () => {
+    const User = require('../models/User');
+    const { createNotification } = require('../services/notifications');
+    JournalEntry.create.mockResolvedValue({ _id: 'e2' });
+    mockPopulatedEntry({ _id: 'e2', visibility: 'public', people: [{ name: 'Anna', user: { _id: PRIVATE_USER } }], pairings: [] });
+    User.findById.mockReturnValue({ select: () => ({ lean: async () => ({ username: 'author' }) }) });
+    User.find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: PRIVATE_USER, preferences: { language: 'nb' } }] }) });
+
+    await makeReq(buildApp(), 'POST', '/api/journal', {
+      headers: { authorization: `Bearer ${authorToken()}` },
+      body: { date: '2026-07-01', visibility: 'public', people: [{ name: 'Anna', user: PRIVATE_USER }] },
+    });
+
+    expect(createNotification).toHaveBeenCalledWith(
+      PRIVATE_USER, 'journal_mention', 'Journal Mention', 'author nevnte deg i «Uten tittel (test)» (test)', null, undefined, expect.any(String)
     );
   });
 });

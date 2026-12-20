@@ -69,6 +69,45 @@
       "message": "{{wine}} was reserved until {{year}} — that year is here. Time to enjoy it (or update the reservation).",
       "messageFor": "{{wine}} was reserved for {{who}} until {{year}} — that year is here. Time to enjoy it (or update the reservation)."
     },
+    "community": {
+      "someone": "Someone",
+      "newFollower": {
+        "title": "New Follower",
+        "message": "{{who}} started following you"
+      },
+      "journalMention": {
+        "title": "Journal Mention",
+        "message": "{{who}} mentioned you in a journal entry: \"{{entry}}\"",
+        "untitled": "Untitled"
+      },
+      "mention": {
+        "title": "{{who}} mentioned you",
+        "messageNewDiscussion": "In a new discussion: \"{{discussion}}\"",
+        "message": "In \"{{discussion}}\""
+      },
+      "reply": {
+        "title": "New reply to your discussion",
+        "message": "{{who}} replied to \"{{discussion}}\""
+      },
+      "quote": {
+        "title": "{{who}} quoted you",
+        "message": "In \"{{discussion}}\""
+      },
+      "watchedReply": {
+        "title": "New reply in \"{{discussion}}\"",
+        "message": "{{who}} replied — you're following this thread"
+      },
+      "forumLanguage": {
+        "declined": {
+          "title": "Forum language request declined",
+          "message": "We are not opening a {{language}} forum section for now."
+        },
+        "opened": {
+          "title": "Forum language opened",
+          "message": "The {{language}} forum section is open — you can pick it when starting a thread."
+        }
+      }
+    },
     "arrival": {
       "single": {
         "title": "Has your order arrived?",

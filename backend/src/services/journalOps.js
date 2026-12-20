@@ -11,6 +11,8 @@ const User = require('../models/User');
 const WineDefinition = require('../models/WineDefinition');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { stripHtml } = require('../utils/sanitize');
 const { isValidId } = require('../utils/validation');
 const { getCellarRole } = require('../utils/cellarAccess');
@@ -147,22 +149,26 @@ async function createEntry(userId, body, req, opts = {}) {
   // storage detail; the policy input is what was accepted for writing.
   if (clean.visibility === 'public' && clean.people?.some((p) => p.user)) {
     const sender = await User.findById(userId).select('username displayName').lean();
-    const senderName = sender?.displayName || sender?.username || 'Someone';
-    for (const person of clean.people) {
-      if (person.user && String(person.user) !== String(userId)) {
-        createNotification(
-          person.user,
-          'journal_mention',
-          'Journal Mention',
-          `${senderName} mentioned you in a journal entry: "${clean.title || 'Untitled'}"`,
-          // No link: journal entries are private to their owner (there is no
-          // route or endpoint to view another user's entry), so a per-entry
-          // deep link would 404. Keep the notification informational-only.
-          null,
-          undefined,
-          userId // actor — lets GDPR erasure remove this on the mentioner's deletion
-        );
-      }
+    const tagged = clean.people.filter((p) => p.user && String(p.user) !== String(userId)).map((p) => p.user);
+    // Each tagged member reads it in their own language (one lookup for all).
+    const tOf = await tForUsers(tagged).catch(() => () => tFor());
+    for (const person of tagged) {
+      const t = tOf(person);
+      createNotification(
+        person,
+        'journal_mention',
+        t('notifications.community.journalMention.title'),
+        t('notifications.community.journalMention.message', {
+          who: sender?.displayName || sender?.username || t('notifications.community.someone'),
+          entry: clean.title || t('notifications.community.journalMention.untitled'),
+        }),
+        // No link: journal entries are private to their owner (there is no
+        // route or endpoint to view another user's entry), so a per-entry
+        // deep link would 404. Keep the notification informational-only.
+        null,
+        undefined,
+        userId // actor — lets GDPR erasure remove this on the mentioner's deletion
+      );
     }
   }
 

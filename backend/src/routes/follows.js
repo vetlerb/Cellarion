@@ -4,6 +4,7 @@ const Follow = require('../models/Follow');
 const User = require('../models/User');
 const Notification = require('../models/Notification');
 const { logAudit } = require('../services/audit');
+const { tFor } = require('../utils/serverI18n');
 const { isValidId } = require('../utils/validation');
 // The row below is written straight to the model, past services/notifications,
 // which is what moves the recipient's notifications version for the cached
@@ -28,7 +29,7 @@ router.post('/:userId', requireNonDemo, async (req, res) => {
     }
 
     // Verify target user exists
-    const target = await User.findById(targetId).select('_id username displayName');
+    const target = await User.findById(targetId).select('_id username displayName preferences.language');
     if (!target) return res.status(404).json({ error: 'User not found' });
 
     const follow = new Follow({ follower: req.user.id, following: targetId });
@@ -40,12 +41,13 @@ router.post('/:userId', requireNonDemo, async (req, res) => {
 
     // Send notification (fire-and-forget)
     const followerUser = await User.findById(req.user.id).select('username displayName');
-    const followerName = followerUser?.displayName || followerUser?.username || 'Someone';
+    const t = tFor(target.preferences?.language);
+    const followerName = followerUser?.displayName || followerUser?.username || t('notifications.community.someone');
     new Notification({
       user: targetId,
       type: 'new_follower',
-      title: 'New Follower',
-      message: `${followerName} started following you`,
+      title: t('notifications.community.newFollower.title'),
+      message: t('notifications.community.newFollower.message', { who: followerName }),
       link: `/users/${req.user.id}`,
       actor: req.user.id, // so GDPR erasure can remove this on the follower's deletion
     }).save().then(() => bumpNotificationsVersion(targetId)).catch(() => {});

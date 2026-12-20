@@ -21,6 +21,8 @@ const {
 } = require('../services/forumLanguages');
 const { submitUrls: submitToIndexNow } = require('../services/indexNow');
 const { createNotification, createNotifications } = require('../services/notifications');
+const { tForUsers } = require('../services/recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { extractMentions } = require('../utils/mentionParser');
 const searchService = require('../services/search');
 const { sendDiscussionReplyEmail, EMAIL_VERIFICATION_ENABLED } = require('../services/mailgun');
@@ -560,15 +562,17 @@ router.post('/', requireAuth, requireNonDemo, async (req, res) => {
     // optimal, but since createNotification is fire-and-forget internally, calling
     // it before res.json() doesn't add latency.
     try {
-      const authorName = discussion.author?.displayName || discussion.author?.username || 'Someone';
       const link = `/community/discussions/${discussion.slug || discussion._id}`;
       const mentionedIds = await extractMentions(cleanBody, req.user.id);
+      const tOf = await tForUsers(mentionedIds).catch(() => () => tFor());
       for (const uid of mentionedIds) {
+        const t = tOf(uid);
+        const who = discussion.author?.displayName || discussion.author?.username || t('notifications.community.someone');
         createNotification(
           uid,
           'discussion_mention',
-          `${authorName} mentioned you`,
-          `In a new discussion: "${cleanTitle}"`,
+          t('notifications.community.mention.title', { who }),
+          t('notifications.community.mention.messageNewDiscussion', { discussion: cleanTitle }),
           link,
           'communityMention',
           req.user.id // actor — lets GDPR erasure remove this on the author's deletion
@@ -864,6 +868,8 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
       console.error('[discussions] replier lookup failed after the reply was saved:', err.message);
     }
     const replierName = replier?.displayName || replier?.username || 'Someone';
+    // The same name in the notifications, with "someone" in the recipient's language.
+    const whoFor = (t) => replier?.displayName || replier?.username || t('notifications.community.someone');
     const link = `/community/discussions/${discussion.slug || discussion._id}`;
     const fullUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}${link}`;
     const replyTextPreview = visibleText(cleanBody).slice(0, 280);
@@ -909,8 +915,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
       notificationItems.push({
         userId: discussion.author,
         type: 'discussion_reply',
-        title: 'New reply to your discussion',
-        message: `${replierName} replied to "${discussion.title}"`,
+        text: (t) => ({ title: t('notifications.community.reply.title'), message: t('notifications.community.reply.message', { who: whoFor(t), discussion: discussion.title }) }),
         link,
         category: 'communityReply',
       });
@@ -922,8 +927,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
       notificationItems.push({
         userId: quotedAuthorId,
         type: 'discussion_reply',
-        title: `${replierName} quoted you`,
-        message: `In "${discussion.title}"`,
+        text: (t) => ({ title: t('notifications.community.quote.title', { who: whoFor(t) }), message: t('notifications.community.quote.message', { discussion: discussion.title }) }),
         link,
         category: 'communityReply',
       });
@@ -941,8 +945,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
         notificationItems.push({
           userId: uid,
           type: 'discussion_mention',
-          title: `${replierName} mentioned you`,
-          message: `In "${discussion.title}"`,
+          text: (t) => ({ title: t('notifications.community.mention.title', { who: whoFor(t) }), message: t('notifications.community.mention.message', { discussion: discussion.title }) }),
           link,
           category: 'communityMention',
         });
@@ -963,8 +966,7 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
         notificationItems.push({
           userId: uid,
           type: 'discussion_reply',
-          title: `New reply in "${discussion.title}"`,
-          message: `${replierName} replied — you're following this thread`,
+          text: (t) => ({ title: t('notifications.community.watchedReply.title', { discussion: discussion.title }), message: t('notifications.community.watchedReply.message', { who: whoFor(t) }) }),
           link,
           category: 'communityFollow',
         });
@@ -977,7 +979,9 @@ router.post('/:idOrSlug/replies', requireAuth, requireNonDemo, async (req, res) 
     // Every item here is triggered by the replier, so tag them with actor so
     // GDPR erasure can remove notifications that name this user from other
     // users' feeds on their deletion.
-    createNotifications(notificationItems.map(i => ({ ...i, actor: req.user.id }))).catch(err =>
+    // Each recipient reads it in their own language (one lookup for all).
+    const tOf = await tForUsers(notificationItems.map((i) => i.userId)).catch(() => () => tFor());
+    createNotifications(notificationItems.map(({ text, ...i }) => ({ ...i, ...text(tOf(i.userId)), actor: req.user.id }))).catch(err =>
       console.error('[discussions] reply notification batch failed:', err.message)
     );
 

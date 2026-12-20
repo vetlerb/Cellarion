@@ -15,6 +15,8 @@ const {
 const { requireAuth, requireNonDemo, optionalAuth, requireModeratorOrAdmin } = require('../middleware/auth');
 const { logAudit } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
+const { tForUsers } = require('../services/recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { stripHtml } = require('../utils/sanitize');
 
 const router = express.Router();
@@ -164,6 +166,11 @@ router.patch('/:code', requireAuth, requireModeratorOrAdmin, async (req, res) =>
 
     const requesterId = doc.requestedBy ? String(doc.requestedBy) : null;
     const note = stripHtml(typeof req.body?.note === 'string' ? req.body.note.trim() : '').slice(0, 300);
+    // The requester reads the decision in their language; the moderator's note goes as written.
+    const t = requesterId
+      ? (await tForUsers([requesterId]).catch(() => () => tFor()))(requesterId)
+      : tFor();
+    const withNote = (text) => `${text}${note ? `\n\n${note}` : ''}`;
 
     if (action === 'reject') {
       await ForumLanguage.deleteOne({ _id: doc._id });
@@ -175,8 +182,8 @@ router.patch('/:code', requireAuth, requireModeratorOrAdmin, async (req, res) =>
         createNotification(
           requesterId,
           'forum_language_decided',
-          'Forum language request declined',
-          `We are not opening a ${doc.name} forum section for now.${note ? `\n\n${note}` : ''}`,
+          t('notifications.community.forumLanguage.declined.title'),
+          withNote(t('notifications.community.forumLanguage.declined.message', { language: doc.name })),
           '/community/discussions',
         );
       }
@@ -194,8 +201,8 @@ router.patch('/:code', requireAuth, requireModeratorOrAdmin, async (req, res) =>
       createNotification(
         requesterId,
         'forum_language_decided',
-        'Forum language opened',
-        `The ${doc.name} forum section is open — you can pick it when starting a thread.${note ? `\n\n${note}` : ''}`,
+        t('notifications.community.forumLanguage.opened.title'),
+        withNote(t('notifications.community.forumLanguage.opened.message', { language: doc.name })),
         '/community/discussions',
       );
     }
