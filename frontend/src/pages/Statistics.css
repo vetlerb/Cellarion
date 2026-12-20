@@ -100,10 +100,11 @@
 }
 
 .kpi-icon {
-  font-size: 1.4rem; /* type-scale: exception: icon glyph */
   margin-bottom: 0.4rem;
   line-height: 1;
-  display: block;
+  display: flex;
+  justify-content: center;
+  color: var(--color-text-muted);
 }
 
 .kpi-value {
@@ -937,8 +938,9 @@
   .kpi-card {
     padding: 0.75rem 0.5rem;
   }
-  .kpi-icon {
-    font-size: 1.15rem; /* type-scale: exception: icon glyph */
+  .kpi-icon .icon {
+    width: 18px;
+    height: 18px;
   }
   .stats-card {
     padding: 0.875rem;

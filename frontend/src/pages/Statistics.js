@@ -3,6 +3,8 @@ import { lazy } from '../utils/lazyWithReload';
 import { friendlyError, httpError } from '../utils/friendlyError';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { BottleWine, Calendar, CircleCheck, Coins, Gift, Globe, Star, TrendingDown, Wallet, Wine } from 'lucide-react';
+import Icon from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import { getValueHistory } from '../api/stats';
 import { TYPE_COLORS, COUNTRY_COLORS, GRAPE_COLORS, fmt, fmtRating, fmtCurrency, filteredBottlesUrl } from '../components/charts/chartHelpers';
@@ -38,10 +40,12 @@ import './Statistics.css';
 const WorldMapChart = lazy(() => import('../components/charts/WorldMapChart'));
 
 // ── KPI Card ──────────────────────────────────────────────────────────────────
-function KPICard({ icon, label, value, sub, accentColor }) {
+export function KPICard({ icon, label, value, sub, accentColor }) {
   return (
     <div className="kpi-card" style={accentColor ? { borderTopColor: accentColor } : {}}>
-      <div className="kpi-icon">{icon}</div>
+      <div className="kpi-icon" style={accentColor ? { color: accentColor } : undefined}>
+        <Icon icon={icon} size={22} />
+      </div>
       <div className="kpi-value">{value}</div>
       <div className="kpi-label">{label}</div>
       {sub && <div className="kpi-sub">{sub}</div>}
@@ -199,27 +203,27 @@ function Statistics() {
 
       {/* ── Primary KPIs ── */}
       <div className="kpi-grid">
-        <KPICard icon={'\ud83c\udf7e'} label={t('statistics.kpi.activeBottles')} value={fmt(total)}
+        <KPICard icon={BottleWine} label={t('statistics.kpi.activeBottles')} value={fmt(total)}
           sub={t('statistics.kpi.uniqueWines', { count: overview.uniqueWines })} accentColor="#7A1E2D" />
-        <KPICard icon={'\ud83c\udf0d'} label={t('statistics.kpi.countries')} value={fmt(overview.totalCountries)}
+        <KPICard icon={Globe} label={t('statistics.kpi.countries')} value={fmt(overview.totalCountries)}
           sub={t('statistics.kpi.grapeVarieties', { count: overview.totalGrapes })} accentColor="#6EC6C6" />
-        <KPICard icon={'\u2b50'} label={t('statistics.kpi.avgRating')}
+        <KPICard icon={Star} label={t('statistics.kpi.avgRating')}
           // Every rating, as the rating card's "All": a drunk bottle with the
           // rating given when drinking.
           value={(ratingViews?.all?.avg ?? overview.avgRating) != null ? fmtRating(ratingViews?.all?.avg ?? overview.avgRating, targetScale) : '\u2014'}
           accentColor="#D4C87A" />
-        <KPICard icon={'\ud83d\udcc5'} label={t('statistics.kpi.avgVintageAge')}
+        <KPICard icon={Calendar} label={t('statistics.kpi.avgVintageAge')}
           value={overview.avgVintageAge ? `${overview.avgVintageAge} ${t('statistics.kpi.yrs')}` : '\u2014'}
           sub={overview.oldestVintage
             ? `${overview.oldestVintage} \u2192 ${overview.newestVintage}` : undefined}
           accentColor="#8B6A9A" />
-        <KPICard icon={'\u23f1'} label={t('statistics.kpi.decliningLate')}
+        <KPICard icon={TrendingDown} label={t('statistics.kpi.decliningLate')}
           value={`${(maturity.declining || 0) + (maturity.late || 0)}`}
           sub={maturity.declining > 0
             ? t('statistics.kpi.pastPrime', { count: maturity.declining })
             : t('statistics.kpi.atPeak', { count: maturity.peak || 0 })}
           accentColor={maturity.declining > 0 ? '#C94040' : '#7A1E2D'} />
-        <KPICard icon={'\ud83d\udcb0'} label={t('statistics.kpi.estValue')}
+        <KPICard icon={Wallet} label={t('statistics.kpi.estValue')}
           value={overview.totalValue > 0 ? fmtCurrency(overview.totalValue, currency) : '\u2014'}
           sub={overview.avgPrice > 0
             ? t('statistics.kpi.avgPerBottle', { price: fmtCurrency(overview.avgPrice, currency) }) : undefined}
@@ -229,12 +233,12 @@ function Statistics() {
       {/* ── Secondary KPIs (consumption) ── */}
       {hasConsumption && (
         <div className="kpi-grid kpi-grid--secondary">
-          <KPICard icon={'\u2713'} label={t('statistics.kpi.totalConsumed')} value={fmt(overview.totalConsumed)} />
-          <KPICard icon={'\ud83e\udd42'} label={t('statistics.kpi.bottlesDrunk')}  value={fmt(overview.bottlesDrunk)} />
-          <KPICard icon={'\ud83c\udf81'} label={t('statistics.kpi.gifted')}          value={fmt(overview.bottlesGifted)} />
-          <KPICard icon={'\ud83d\udcb5'} label={t('statistics.kpi.sold')}            value={fmt(overview.bottlesSold)} />
+          <KPICard icon={CircleCheck} label={t('statistics.kpi.totalConsumed')} value={fmt(overview.totalConsumed)} />
+          <KPICard icon={Wine} label={t('statistics.kpi.bottlesDrunk')}  value={fmt(overview.bottlesDrunk)} />
+          <KPICard icon={Gift} label={t('statistics.kpi.gifted')}          value={fmt(overview.bottlesGifted)} />
+          <KPICard icon={Coins} label={t('statistics.kpi.sold')}            value={fmt(overview.bottlesSold)} />
           {overview.avgConsumedRating != null && (
-            <KPICard icon={'\ud83c\udf1f'} label={t('statistics.kpi.avgConsumedRating')}
+            <KPICard icon={Star} label={t('statistics.kpi.avgConsumedRating')}
               value={fmtRating(overview.avgConsumedRating, targetScale)} />
           )}
         </div>
