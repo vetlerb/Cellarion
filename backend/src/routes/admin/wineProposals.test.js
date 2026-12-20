@@ -26,6 +26,7 @@ jest.mock('../../models/WineDefinition', () => ({ findById: jest.fn() }));
 jest.mock('../../models/WineVintageProfile', () => ({ deleteMany: jest.fn() }));
 jest.mock('../../models/WineEmbedding', () => ({ deleteMany: jest.fn().mockResolvedValue({ deletedCount: 0 }) }));
 jest.mock('../../models/Bottle', () => ({ distinct: jest.fn() }));
+jest.mock('../../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
 jest.mock('../../models/Country', () => ({ findOne: jest.fn() }));
 // Read by the list only, to flag a proposed variety the taxonomy lacks.
 jest.mock('../../models/Grape', () => ({ find: jest.fn() }));
