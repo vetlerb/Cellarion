@@ -153,6 +153,37 @@
   --wine-white: #f9efdb;
   --wine-white-text: #816000;
   --wine-white-strong: #d9b156;
+  /* Grape tones: the colour of the wine in the glass, for the grape chart
+     on Statistics (chartHelpers GRAPE_TONES). One set for both themes. */
+  --grape-pinot-noir: #d0505e;
+  --grape-pinot-meunier: #cc5a64;
+  --grape-gamay: #c85078;
+  --grape-grenache: #d0645a;
+  --grape-cinsault: #d86a72;
+  --grape-nebbiolo: #c25a4a;
+  --grape-sangiovese: #c04a4e;
+  --grape-tempranillo: #b44a52;
+  --grape-barbera: #b03e5a;
+  --grape-merlot: #a8405a;
+  --grape-cabernet-franc: #a64466;
+  --grape-cabernet-sauvignon: #9a3a5c;
+  --grape-zinfandel: #9c3e4e;
+  --grape-mourvedre: #8e4050;
+  --grape-carmenere: #8c3e64;
+  --grape-syrah: #874070;
+  --grape-malbec: #84407e;
+  --grape-petit-verdot: #7c3e6c;
+  --grape-touriga-nacional: #85406a;
+  --grape-riesling: #c8c460;
+  --grape-sauvignon-blanc: #bcc66a;
+  --grape-gruner-veltliner: #b4c466;
+  --grape-albarino: #c8c25e;
+  --grape-chenin-blanc: #c6aa50;
+  --grape-chardonnay: #c9a440;
+  --grape-semillon: #c8973a;
+  --grape-viognier: #ce9440;
+  --grape-gewurztraminer: #c88a48;
+  --grape-pinot-gris: #c09a72;
   --wine-rose: #fdedf3;
   --wine-rose-text: #b23a6c;
   --wine-rose-strong: #e46f8f;

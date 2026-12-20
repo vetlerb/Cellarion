@@ -30,11 +30,64 @@ export const COUNTRY_COLORS = [
   '#5B8DB8', '#4B7DA8', '#3B6D98', '#2B5D88', '#1B4D78',
 ];
 
-export const GRAPE_COLORS = [
-  '#C0504D', '#B0403D', '#A0302D', '#90201D', '#80100D',
-  '#E8A0B0', '#D890A0', '#C88090', '#B87080', '#A86070',
-  '#8B6A9A', '#7B5A8A', '#6B4A7A', '#5B3A6A', '#4B2A5A',
-];
+// Grapes are coloured like the wine in the glass. The best-known grapes have
+// a tone of their own (--grape-* in index.css, one set for both themes), looked up by
+// name with the usual synonyms. Any other grape takes its skin colour from the
+// taxonomy (red or white), in steps from the full wine-type colour towards the
+// card by rank among such grapes. A grape with no colour recorded is grey.
+const GRAPE_TONE_NAMES = {
+  '--grape-pinot-noir': ['pinot noir', 'pinot nero', 'spatburgunder', 'blauburgunder'],
+  '--grape-pinot-meunier': ['pinot meunier', 'meunier', 'schwarzriesling'],
+  '--grape-gamay': ['gamay'],
+  '--grape-grenache': ['grenache', 'garnacha', 'cannonau', 'grenache noir'],
+  '--grape-cinsault': ['cinsault', 'cinsaut'],
+  '--grape-nebbiolo': ['nebbiolo', 'spanna', 'chiavennasca'],
+  '--grape-sangiovese': ['sangiovese', 'brunello', 'prugnolo gentile', 'morellino'],
+  '--grape-tempranillo': ['tempranillo', 'tinta roriz', 'aragonez', 'tinto fino', 'tinta del pais'],
+  '--grape-barbera': ['barbera'],
+  '--grape-merlot': ['merlot'],
+  '--grape-cabernet-franc': ['cabernet franc'],
+  '--grape-cabernet-sauvignon': ['cabernet sauvignon'],
+  '--grape-zinfandel': ['zinfandel', 'primitivo'],
+  '--grape-mourvedre': ['mourvedre', 'monastrell', 'mataro'],
+  '--grape-carmenere': ['carmenere'],
+  '--grape-syrah': ['syrah', 'shiraz'],
+  '--grape-malbec': ['malbec', 'cot'],
+  '--grape-petit-verdot': ['petit verdot'],
+  '--grape-touriga-nacional': ['touriga nacional'],
+  '--grape-riesling': ['riesling'],
+  '--grape-sauvignon-blanc': ['sauvignon blanc', 'fume blanc'],
+  '--grape-gruner-veltliner': ['gruner veltliner'],
+  '--grape-albarino': ['albarino', 'alvarinho'],
+  '--grape-chenin-blanc': ['chenin blanc', 'steen'],
+  '--grape-chardonnay': ['chardonnay'],
+  '--grape-semillon': ['semillon'],
+  '--grape-viognier': ['viognier'],
+  '--grape-gewurztraminer': ['gewurztraminer', 'traminer'],
+  '--grape-pinot-gris': ['pinot gris', 'pinot grigio', 'grauburgunder'],
+};
+const toneKey = (name) => String(name || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[-\s]+/g, ' ').trim();
+export const GRAPE_TONES = Object.fromEntries(Object.entries(GRAPE_TONE_NAMES)
+  .flatMap(([token, names]) => names.map((n) => [n, `var(${token})`])));
+
+const GRAPE_SHADES = [100, 85, 72, 60, 50];
+const GRAPE_SKIN_TOKENS = { Red: '--wine-red-strong', White: '--wine-white-strong' };
+
+export function grapeColours(grapes) {
+  const seen = { Red: 0, White: 0 };
+  return (grapes || []).map((g) => {
+    const tone = GRAPE_TONES[toneKey(g.name)];
+    if (tone) return tone;
+    const token = GRAPE_SKIN_TOKENS[g.color];
+    if (!token) return TYPE_COLORS.unknown;
+    const shade = GRAPE_SHADES[Math.min(seen[g.color]++, GRAPE_SHADES.length - 1)];
+    return shade === 100
+      ? `var(${token})`
+      : `color-mix(in srgb, var(${token}) ${shade}%, var(--color-surface))`;
+  });
+}
 
 export const GRADE_COLORS = { A: '#2D7A45', B: '#D4C87A', C: '#D4A373', D: '#C0504D', F: '#9A2020' };
 
