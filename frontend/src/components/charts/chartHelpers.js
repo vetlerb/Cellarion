@@ -24,12 +24,6 @@ export const REASON_COLORS = {
   other:  '#8A8580',
 };
 
-export const COUNTRY_COLORS = [
-  '#7A1E2D', '#8C2A3A', '#A03648', '#621826', '#4D1220',
-  '#D4A373', '#C49363', '#B48353', '#A47343', '#946333',
-  '#5B8DB8', '#4B7DA8', '#3B6D98', '#2B5D88', '#1B4D78',
-];
-
 export const GRAPE_COLORS = [
   '#C0504D', '#B0403D', '#A0302D', '#90201D', '#80100D',
   '#E8A0B0', '#D890A0', '#C88090', '#B87080', '#A86070',

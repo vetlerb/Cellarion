@@ -320,6 +320,19 @@
   opacity: 1;
 }
 
+/* A bar split by wine type: one part per type, sized by its count. */
+.hbar-fill--split {
+  display: flex;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--color-surface);
+}
+
+.hbar-part {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
 .hbar-count {
   font: var(--text-caption);
   color: var(--color-text-muted);
