@@ -1,5 +1,81 @@
 {
   "notifications": {
+    "requests": {
+      "wineRequest": {
+        "approved": {
+          "title": "Wine request approved",
+          "message": "Your request for \"{{request}}\" has been approved. It was added to the registry as \"{{wine}}\" by {{producer}}.",
+          "messageWithBottles_one": "Your request for \"{{request}}\" has been approved and added to the registry as \"{{wine}}\" by {{producer}}. Your {{count}} bottle in the cellar has been updated.",
+          "messageWithBottles_other": "Your request for \"{{request}}\" has been approved and added to the registry as \"{{wine}}\" by {{producer}}. Your {{count}} bottles in the cellar have been updated.",
+          "grapeSuggestion": "Your grape suggestion for \"{{request}}\" has been reviewed. Thank you for helping improve the wine registry!"
+        },
+        "declined": {
+          "title": "Wine request declined",
+          "message": "Your request for \"{{request}}\" was declined. Reason: {{reason}}",
+          "bottlesDetached_one": "Your {{count}} bottle awaiting this wine remains in your cellar without a linked registry wine.",
+          "bottlesDetached_other": "Your {{count}} bottles awaiting this wine remain in your cellar without a linked registry wine."
+        }
+      },
+      "wineReport": {
+        "resolved": {
+          "title": "Wine report resolved",
+          "message": "Thanks — your report on {{wine}} has been reviewed and the registry updated where needed."
+        },
+        "dismissed": {
+          "title": "Wine report reviewed",
+          "message": "Thanks for flagging {{wine}}. After review we left the record as it stands."
+        },
+        "someWine": "a wine you reported"
+      },
+      "correction": {
+        "applied": {
+          "title": "Wine correction applied",
+          "message": "Your suggested fix for {{wine}} is now live in the registry. Thank you for improving it.",
+          "messageWithFields": "Your suggested fix for {{wine}} ({{fields}}) is now live in the registry. Thank you for improving it."
+        },
+        "notApplied": {
+          "title": "Wine correction not applied",
+          "message": "Your suggested fix for {{wine}} was not applied.",
+          "messageWithFields": "Your suggested fix for {{wine}} ({{fields}}) was not applied."
+        },
+        "someWine": "a wine",
+        "fields": {
+          "producer": "producer",
+          "name": "wine name",
+          "appellation": "appellation",
+          "region": "region",
+          "country": "country",
+          "classification": "classification",
+          "type": "type",
+          "grapes": "grapes",
+          "sweetnessStyle": "sweetness style"
+        }
+      },
+      "registryKey": {
+        "accepted": {
+          "title": "Registry key accepted",
+          "message": "Your proposed key \"{{key}}\" is now part of the registry vocabulary — wines can carry it from now on. Thank you for improving the registry."
+        },
+        "notAccepted": {
+          "title": "Registry key not accepted",
+          "message": "Your proposed key \"{{key}}\" was not added to the registry vocabulary."
+        }
+      },
+      "registryValue": {
+        "someValue": "value",
+        "notPublished": {
+          "title": "Suggested value not published",
+          "message": "Your suggested {{key}} was not published to the registry.",
+          "keyRemoved": "Your suggested {{key}} was not published: the field was removed from the registry."
+        },
+        "published": {
+          "title": "Suggested value published",
+          "onWine": "Your suggested {{key}} ({{value}}) is now published on the wine. Thank you for improving the registry.",
+          "onVintage": "Your suggested {{key}} ({{value}}) is now published on the {{vintage}} vintage. Thank you for improving the registry.",
+          "widened": "Your suggested {{key}} ({{value}}) is now published on the wine for every vintage (a curator judged your {{vintage}} figure to be the producer's general spec). Thank you for improving the registry."
+        }
+      }
+    },
     "drinkWindow": {
       "peak": {
         "title": "At peak maturity",

@@ -23,13 +23,12 @@
  */
 const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 
-// What a submitter calls each correctable field.
-const FIELD_WORDS = {
-  producer: 'producer', name: 'wine name', appellation: 'appellation', region: 'region',
-  country: 'country', classification: 'classification', type: 'type', grapes: 'grapes',
-  sweetnessStyle: 'sweetness style',
-};
+// The correctable fields a submitter is told about; what each is called is a
+// string (notifications.requests.correction.fields).
+const FIELD_WORDS = ['producer', 'name', 'appellation', 'region', 'country', 'classification', 'type', 'grapes', 'sweetnessStyle'];
 
 const plain = (v) => (v && typeof v.toObject === 'function' ? v.toObject() : (v || {}));
 
@@ -46,21 +45,26 @@ function notifyProposer(proposal, wine, deciderId, approved, reason) {
   if (deciderId && String(proposal.proposer) === String(deciderId)) return;
   const pf = plain(proposal.proposedFields);
   const fields = Object.keys(pf)
-    .filter((f) => FIELD_WORDS[f] && pf[f] !== undefined && pf[f] !== null && pf[f] !== '' && !(Array.isArray(pf[f]) && !pf[f].length))
-    .map((f) => FIELD_WORDS[f]);
-  const what = fields.length ? ` (${fields.join(', ')})` : '';
-  const label = wine ? ([wine.producer, wine.name].filter(Boolean).join(' — ') || 'a wine') : 'a wine';
-  const message = approved
-    ? `Your suggested fix for ${label}${what} is now live in the registry. Thank you for improving it.`
-    : `Your suggested fix for ${label}${what} was not applied.${reason ? `\n\n${reason}` : ''}`;
-  Promise.resolve()
-    .then(() => createNotification(
-      proposal.proposer,
-      'wine_correction_decided',
-      approved ? 'Wine correction applied' : 'Wine correction not applied',
-      message,
-      wine && wine._id ? `/wines/${wine._id}` : null
-    ))
+    .filter((f) => FIELD_WORDS.includes(f) && pf[f] !== undefined && pf[f] !== null && pf[f] !== '' && !(Array.isArray(pf[f]) && !pf[f].length));
+  // In the submitter's language; the curator's reason goes as written.
+  tForUsers([proposal.proposer]).catch(() => () => tFor())
+    .then((tOf) => {
+      const t = tOf(proposal.proposer);
+      const C = 'notifications.requests.correction';
+      const outcome = approved ? 'applied' : 'notApplied';
+      const label = (wine && [wine.producer, wine.name].filter(Boolean).join(' — ')) || t(`${C}.someWine`);
+      const named = fields.length
+        ? t(`${C}.${outcome}.messageWithFields`, { wine: label, fields: fields.map((f) => t(`${C}.fields.${f}`)).join(', ') })
+        : t(`${C}.${outcome}.message`, { wine: label });
+      const message = !approved && reason ? `${named}\n\n${reason}` : named;
+      return createNotification(
+        proposal.proposer,
+        'wine_correction_decided',
+        t(`${C}.${outcome}.title`),
+        message,
+        wine && wine._id ? `/wines/${wine._id}` : null
+      );
+    })
     .catch((err) => {
       console.warn('[wineCorrectionNotify] decision notification failed (non-fatal):', err.message);
     });

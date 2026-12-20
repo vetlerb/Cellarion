@@ -8,6 +8,15 @@
  * where a correction that makes a wine collide with its twin ends up.
  */
 
+// The recipient's language (services/recipientLanguage): none stored here, so English.
+jest.mock('../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { requests: { correction: { notApplied: { messageWithFields: 'Rettelsen av {{wine}} ({{fields}}) ble ikke brukt (test)' }, fields: { producer: 'produsent (test)' } } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/WineCorrectionProposal', () => ({ find: jest.fn(), updateMany: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
 
@@ -28,6 +37,7 @@ const row = (over = {}) => ({
 });
 const found = (rows) => WineCorrectionProposal.find.mockReturnValue({ select: () => ({ lean: async () => rows }) });
 const flush = () => new Promise((r) => setImmediate(r));
+const speaksNb = (id) => require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: id, preferences: { language: 'nb' } }] }) });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -45,6 +55,15 @@ describe('notifyProposer', () => {
       'Your suggested fix for Pira — Barolo (producer, grapes) is now live in the registry. Thank you for improving it.',
       `/wines/${SOURCE}`
     );
+  });
+
+  test('in the submitter\'s language: the field words too, English per key; the reason as written', async () => {
+    speaksNb(USER);
+    notifyProposer(row(), { producer: 'Pira', name: 'Barolo' }, ADMIN, false, 'The estate site still says Pira.');
+    await flush();
+    const [, , title, message] = createNotification.mock.calls[0];
+    expect(title).toBe('Wine correction not applied');
+    expect(message).toBe('Rettelsen av Pira — Barolo (produsent (test), grapes) ble ikke brukt (test)\n\nThe estate site still says Pira.');
   });
 
   test('not applied: the reason follows, and a wine that is gone gets no link', async () => {

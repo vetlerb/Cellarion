@@ -10,6 +10,8 @@
 
 process.env.JWT_SECRET = 'test-secret';
 
+// The recipient's language (services/recipientLanguage): none stored here, so English.
+jest.mock('../../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
 jest.mock('../../models/WineRequest', () => ({ findById: jest.fn(), findOneAndUpdate: jest.fn(), exists: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../../models/WineDefinition', () => {
   const ctor = jest.fn();

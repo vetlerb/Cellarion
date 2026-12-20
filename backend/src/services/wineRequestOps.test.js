@@ -12,6 +12,17 @@ jest.mock('../models/Bottle', () => ({ distinct: jest.fn().mockResolvedValue([])
 jest.mock('../models/BottleImage', () => ({ updateMany: jest.fn().mockResolvedValue({}) }));
 jest.mock('./dataVersion', () => ({ bumpDataVersion: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn() }));
+jest.mock('../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { requests: { wineRequest: { declined: {
+    message: '«{{request}}» ble avslått: {{reason}} (test)',
+    bottlesDetached_one: '{{count}} flaske står uten vin (test)', bottlesDetached_other: '{{count}} flasker står uten vin (test)',
+  } } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../utils/vintageProfile', () => ({ ensurePendingVintageProfile: jest.fn() }));
 
 const WineRequest = require('../models/WineRequest');
@@ -106,6 +117,15 @@ describe('completeRequestReject', () => {
     expect(await completeRequestReject(doc, { resolvedBy: 'admin1', adminNotes: 'a cider' })).toEqual({ bottlesDetached: 0 });
     expect(doc.status).toBe('rejected');
     expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  test('in the requester\'s language, with the detached bottles counted', async () => {
+    require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: 'u1', preferences: { language: 'nb' } }] }) });
+    Bottle.updateMany.mockResolvedValueOnce({ modifiedCount: 2 });
+    await completeRequestReject(requestDoc(async () => {}), { resolvedBy: 'admin1', adminNotes: 'a cider' });
+    // The title is not translated in the test language: English, per key.
+    expect(createNotification).toHaveBeenCalledWith('u1', 'wine_request_rejected', 'Wine request declined',
+      '«X» ble avslått: a cider (test) 2 flasker står uten vin (test)', '/wine-requests');
   });
 
   test('a bridge request no install follows: the decline still notifies here', async () => {

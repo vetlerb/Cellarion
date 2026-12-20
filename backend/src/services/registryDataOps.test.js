@@ -6,6 +6,15 @@
  * history-preserving supersede.
  */
 
+// The recipient's language (services/recipientLanguage): none stored here, so English.
+jest.mock('../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { requests: { registryKey: { notAccepted: { title: 'Nøkkelen ble ikke tatt inn (test)', message: '«{{key}}» ble ikke tatt inn (test)' } } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/RegistryDataKey', () => ({
   findOne: jest.fn(), find: jest.fn(), create: jest.fn(),
   countDocuments: jest.fn(), findOneAndUpdate: jest.fn(),
@@ -437,6 +446,17 @@ describe('admin decisions', () => {
   // returns only the accepted vocabulary, so a curator's explanation reached
   // the contributor solely through a GDPR export. Every sibling queue (wine
   // requests, reports, images, price requests) notifies its submitter.
+
+  test('the proposer reads the decision in their language; the reason goes as written', async () => {
+    require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: ME, preferences: { language: 'nb' } }] }) });
+    RegistryDataKey.findOneAndUpdate.mockResolvedValue({
+      ...acceptedKey, name: 'Beautiful', status: 'rejected',
+      proposedBy: ME, rejectReason: 'Not an objective property.',
+    });
+    await ops.decideKey(ADMIN, KEY, 'reject', 'Not an objective property.');
+    expect(createNotification).toHaveBeenCalledWith(ME, 'registry_key_decided', 'Nøkkelen ble ikke tatt inn (test)',
+      '«Beautiful» ble ikke tatt inn (test)\n\nNot an objective property.', null);
+  });
 
   test('a rejected key notifies its proposer WITH the curator reason', async () => {
     RegistryDataKey.findOneAndUpdate.mockResolvedValue({

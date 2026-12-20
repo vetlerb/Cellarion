@@ -26,6 +26,11 @@ const Bottle = require('../models/Bottle');
 const BottleImage = require('../models/BottleImage');
 const { bumpDataVersion } = require('./dataVersion');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
+
+// One recipient's t(); English when the lookup fails.
+const tForRecipient = async (userId) => (await tForUsers([userId]).catch(() => () => tFor()))(userId);
 const { stripHtml } = require('../utils/sanitize');
 const { ensurePendingVintageProfile } = require('../utils/vintageProfile');
 const { seedSuggestedWindows } = require('./maturityOps');
@@ -177,17 +182,18 @@ async function completeRequestResolve(wineRequest, linkedWine, { resolvedBy = nu
     }
   }
 
-  let notifMsg;
-  if (wineRequest.requestType === 'grape_suggestion') {
-    notifMsg = `Your grape suggestion for "${wineRequest.wineName}" has been reviewed. Thank you for helping improve the wine registry!`;
-  } else if (backfilledCount > 0) {
-    const many = backfilledCount !== 1;
-    notifMsg = `Your request for "${wineRequest.wineName}" has been approved and added to the registry as "${linkedWine.name}" by ${linkedWine.producer}. Your ${backfilledCount} bottle${many ? 's' : ''} in the cellar ${many ? 'have' : 'has'} been updated.`;
-  } else {
-    notifMsg = `Your request for "${wineRequest.wineName}" has been approved. It was added to the registry as "${linkedWine.name}" by ${linkedWine.producer}.`;
-  }
   if (!answeredByInstall(wineRequest, linkedWine)) {
-    createNotification(wineRequest.user, 'wine_request_resolved', 'Wine request approved', notifMsg, '/wine-requests');
+    const t = await tForRecipient(wineRequest.user);
+    const names = { request: wineRequest.wineName, wine: linkedWine.name, producer: linkedWine.producer };
+    let notifMsg;
+    if (wineRequest.requestType === 'grape_suggestion') {
+      notifMsg = t('notifications.requests.wineRequest.approved.grapeSuggestion', names);
+    } else if (backfilledCount > 0) {
+      notifMsg = t('notifications.requests.wineRequest.approved.messageWithBottles', { ...names, count: backfilledCount });
+    } else {
+      notifMsg = t('notifications.requests.wineRequest.approved.message', names);
+    }
+    createNotification(wineRequest.user, 'wine_request_resolved', t('notifications.requests.wineRequest.approved.title'), notifMsg, '/wine-requests');
   }
 
   return { backfilledCount };
@@ -232,12 +238,13 @@ async function completeRequestReject(wineRequest, { resolvedBy = null, adminNote
   wineRequest.adminNotes = reason;
   if (!(await savePending(wineRequest))) return null;
 
-  let notifMsg = `Your request for "${wineRequest.wineName}" was declined. Reason: ${reason}`;
-  if (bottlesDetached > 0) {
-    notifMsg += ` Your ${bottlesDetached} bottle${bottlesDetached !== 1 ? 's' : ''} awaiting this wine remain in your cellar without a linked registry wine.`;
-  }
   if (!answeredByInstall(wineRequest)) {
-    createNotification(wineRequest.user, 'wine_request_rejected', 'Wine request declined', notifMsg, '/wine-requests');
+    const t = await tForRecipient(wineRequest.user);
+    let notifMsg = t('notifications.requests.wineRequest.declined.message', { request: wineRequest.wineName, reason });
+    if (bottlesDetached > 0) {
+      notifMsg += ` ${t('notifications.requests.wineRequest.declined.bottlesDetached', { count: bottlesDetached })}`;
+    }
+    createNotification(wineRequest.user, 'wine_request_rejected', t('notifications.requests.wineRequest.declined.title'), notifMsg, '/wine-requests');
   }
 
   return { bottlesDetached };

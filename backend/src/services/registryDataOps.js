@@ -23,6 +23,8 @@ const { isValidId, parseAndValidateVintage } = require('../utils/validation');
 const { localizedName, sanitizeTranslations } = require('../utils/localizedName');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { awardValue, SUPERSEDED_REASON } = require('./suggestionCred');
 const { matchKeyByName } = require('../utils/registryKeyName');
 
@@ -489,15 +491,24 @@ async function listReviewQueues() {
  * audit-logged when this runs, and a push/DB hiccup must not surface as a
  * failed decision to the admin (mirrors routes/admin/wineRequests).
  */
-function notifyDecision(userId, type, title, message, reason) {
+async function notifyDecision(userId, type, text, reason) {
   if (!userId) return;
-  const body = reason ? `${message}\n\n${reason}` : message;
+  // text(t) gives { title, message } in the contributor's language; the
+  // curator's reason goes as written.
   // No link: unlike a wine request (which has /wine-requests) a contributor
   // has no page listing their own registry-data proposals, so the message
   // has to stand alone — and a link to a non-existent route would just 404.
-  createNotification(userId, type, title, body, null).catch((err) => {
+  // Awaited by the callers for the language lookup only (one query, never
+  // throws); the delivery itself is not waited on.
+  const tOf = await tForUsers([userId]).catch(() => () => tFor());
+  try {
+    const { title, message } = text(tOf(userId));
+    createNotification(userId, type, title, reason ? `${message}\n\n${reason}` : message, null).catch((err) => {
+      console.warn('[registryDataOps] decision notification failed (non-fatal):', err.message);
+    });
+  } catch (err) {
     console.warn('[registryDataOps] decision notification failed (non-fatal):', err.message);
-  });
+  }
 }
 
 async function decideKey(adminId, keyId, decision, rejectReason, { req, notify = true } = {}) {
@@ -526,13 +537,13 @@ async function decideKey(adminId, keyId, decision, rejectReason, { req, notify =
   // like every other notify call: a notification failure must never undo a
   // recorded decision. notify:false = accepted as proposed on a server that
   // does not review (services/trustedContributions).
-  if (notify) notifyDecision(
+  if (notify) await notifyDecision(
     key.proposedBy,
     'registry_key_decided',
-    decision === 'accept' ? 'Registry key accepted' : 'Registry key not accepted',
-    decision === 'accept'
-      ? `Your proposed key "${key.name}" is now part of the registry vocabulary — wines can carry it from now on. Thank you for improving the registry.`
-      : `Your proposed key "${key.name}" was not added to the registry vocabulary.`,
+    (t) => {
+      const k = `notifications.requests.registryKey.${decision === 'accept' ? 'accepted' : 'notAccepted'}`;
+      return { title: t(`${k}.title`), message: t(`${k}.message`, { key: key.name }) };
+    },
     key.rejectReason
   );
 
@@ -562,11 +573,13 @@ async function decideValue(adminId, valueId, decision, rejectReason, { req, asWi
     await row.save();
     logAudit(req || null, 'registry_data.value_reject',
       { type: 'wine', id: row.wineDefinition }, { key: row.key?.name, valueId: row._id });
-    notifyDecision(
+    await notifyDecision(
       row.suggestedBy,
       'registry_value_decided',
-      'Suggested value not published',
-      `Your suggested ${row.key?.name || 'value'} was not published to the registry.`,
+      (t) => ({
+        title: t('notifications.requests.registryValue.notPublished.title'),
+        message: t('notifications.requests.registryValue.notPublished.message', { key: row.key?.name || t('notifications.requests.registryValue.someValue') }),
+      }),
       row.rejectReason
     );
     return { ok: true, value: { _id: row._id, status: row.status } };
@@ -599,14 +612,18 @@ async function decideValue(adminId, valueId, decision, rejectReason, { req, asWi
   // Published: the suggester's Cellar Cred, once per row — never for a
   // curator's own value or a staff account's. Never throws.
   await awardValue(row);
-  const where = targetVintage
-    ? `on the ${targetVintage} vintage`
-    : (widened ? `on the wine for every vintage (a curator judged your ${suggestedFor} figure to be the producer's general spec)` : 'on the wine');
-  if (notify) notifyDecision(
+  if (notify) await notifyDecision(
     row.suggestedBy,
     'registry_value_decided',
-    'Suggested value published',
-    `Your suggested ${row.key?.name || 'value'} (${row.value}) is now published ${where}. Thank you for improving the registry.`
+    (t) => {
+      const P = 'notifications.requests.registryValue.published';
+      const params = { key: row.key?.name || t('notifications.requests.registryValue.someValue'), value: row.value };
+      let message;
+      if (targetVintage) message = t(`${P}.onVintage`, { ...params, vintage: targetVintage });
+      else if (widened) message = t(`${P}.widened`, { ...params, vintage: suggestedFor });
+      else message = t(`${P}.onWine`, params);
+      return { title: t(`${P}.title`), message };
+    }
   );
   return { ok: true, value: { _id: row._id, status: row.status, value: row.value, vintage: targetVintage } };
 }
@@ -790,8 +807,10 @@ async function removeKey(adminId, keyId, { removeValues = false, req } = {}) {
     { type: 'registry_key', id: key._id }, { name: key.name, published, suggested });
   for (const userId of waiting) {
     if (String(userId) === String(adminId)) continue;
-    notifyDecision(userId, 'registry_value_decided', 'Suggested value not published',
-      `Your suggested ${key.name} was not published: the field was removed from the registry.`);
+    await notifyDecision(userId, 'registry_value_decided', (t) => ({
+      title: t('notifications.requests.registryValue.notPublished.title'),
+      message: t('notifications.requests.registryValue.notPublished.keyRemoved', { key: key.name }),
+    }));
   }
   return { ok: true, key: serializeKey(key), removed: { published, suggested } };
 }

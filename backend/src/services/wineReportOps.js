@@ -19,20 +19,21 @@ const { logAudit } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
 const { incrementCred } = require('../utils/cellarCred');
 const { createNotification } = require('./notifications');
+const { tFor } = require('../utils/serverI18n');
 const { isValidId } = require('../utils/validation');
 
 const MAX_RESPONSE = 2000;
 const OUTCOMES = ['resolved', 'dismissed'];
 
-function wineLabel(wine) {
-  if (!wine || !wine.name) return 'a wine you reported';
+function wineLabel(wine, t) {
+  if (!wine || !wine.name) return t('notifications.requests.wineReport.someWine');
   return `${wine.name}${wine.producer ? ` — ${wine.producer}` : ''}`;
 }
 
-function fallbackMessage(outcome, wine) {
-  return outcome === 'resolved'
-    ? `Thanks — your report on ${wineLabel(wine)} has been reviewed and the registry updated where needed.`
-    : `Thanks for flagging ${wineLabel(wine)}. After review we left the record as it stands.`;
+/** The reply when the curator wrote none, in the reporter's language (t). */
+function fallbackMessage(outcome, wine, t = tFor()) {
+  return t(outcome === 'resolved' ? 'notifications.requests.wineReport.resolved.message' : 'notifications.requests.wineReport.dismissed.message',
+    { wine: wineLabel(wine, t) });
 }
 
 /**
@@ -106,16 +107,19 @@ async function closeWineReport({ reportId, actorId, outcome, response, req, via 
 
   // Populate so the message can name the wine. After save, so a failed write
   // never produces a notification for a close that did not happen.
-  await report.populate('user', 'username email');
+  await report.populate('user', 'username email preferences.language');
   await report.populate('wineDefinition', 'name producer country type appellation');
   await report.populate('resolvedBy', 'username');
 
+  // The curator's own reply goes as written; the title and the reply when
+  // there is none are in the reporter's language.
   const resolved = outcome === 'resolved';
+  const t = tFor(report.user?.preferences?.language);
   createNotification(
     report.user?._id || report.user,
     resolved ? 'wine_report_resolved' : 'wine_report_dismissed',
-    resolved ? 'Wine report resolved' : 'Wine report reviewed',
-    report.adminResponse || fallbackMessage(outcome, report.wineDefinition),
+    t(resolved ? 'notifications.requests.wineReport.resolved.title' : 'notifications.requests.wineReport.dismissed.title'),
+    report.adminResponse || fallbackMessage(outcome, report.wineDefinition, t),
     '/support'
   );
 
