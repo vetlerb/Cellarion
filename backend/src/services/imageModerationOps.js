@@ -20,6 +20,7 @@ const { unlinkImageFiles, discardOriginal, processImage } = require('./imageProc
 const { unlinkLabelFile } = require('./labelCrop');
 const { logAudit } = require('./audit');
 const { createNotification } = require('./notifications');
+const { tForUser } = require('./recipientLanguage');
 const { incrementCred } = require('../utils/cellarCred');
 const { isValidId } = require('../utils/validation');
 const { stripHtml } = require('../utils/sanitize');
@@ -149,17 +150,17 @@ async function approveImage({ imageId, actorId, visibility = 'public', official 
     }
   }
 
-  const wineLabel = approvedWine
-    ? `"${approvedWine.name}" by ${approvedWine.producer}`
-    : 'a wine';
   // notify:false = applied as uploaded on a server that does not review
   // photos (services/trustedContributions): nobody decided anything to tell.
   if (notify) {
+    const t = await tForUser(image.uploadedBy);
     createNotification(
       image.uploadedBy,
       'image_approved',
-      'Image approved',
-      `Your image for ${wineLabel} has been approved.`,
+      t('notifications.photos.approved.title'),
+      approvedWine
+        ? t('notifications.photos.approved.messageForWine', { wine: approvedWine.name, producer: approvedWine.producer })
+        : t('notifications.photos.approved.message', { wine: t('notifications.photos.someWine') }),
       // The wine's page, as the price notifications link; no wine, no link.
       approvedWine ? `/wines/${approvedWine._id}` : null
     );
@@ -246,16 +247,20 @@ async function rejectImage({ imageId, actorId, reason, req, via }) {
   const rejectedWine = labelWineId
     ? await WineDefinition.findById(labelWineId).select('name producer').lean()
     : null;
-  const rejectedWineLabel = rejectedWine
-    ? `"${rejectedWine.name}" by ${rejectedWine.producer}`
-    : 'a wine';
+  const t = await tForUser(image.uploadedBy);
+  const named = rejectedWine ? { wine: rejectedWine.name, producer: rejectedWine.producer } : null;
+  const generic = { wine: t('notifications.photos.someWine') };
   createNotification(
     image.uploadedBy,
     'image_rejected',
-    'Image rejected',
+    t('notifications.photos.rejected.title'),
     reasonText
-      ? `Your image for ${rejectedWineLabel} was rejected. Reason: ${reasonText}`
-      : `Your image for ${rejectedWineLabel} was rejected by an admin.`,
+      ? (named
+        ? t('notifications.photos.rejected.messageForWineWithReason', { ...named, reason: reasonText })
+        : t('notifications.photos.rejected.messageWithReason', { ...generic, reason: reasonText }))
+      : (named
+        ? t('notifications.photos.rejected.messageForWine', named)
+        : t('notifications.photos.rejected.message', generic)),
     null
   );
 

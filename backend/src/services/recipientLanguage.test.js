@@ -45,3 +45,17 @@ test('no recipients: no query', async () => {
   expect(User.find).not.toHaveBeenCalled();
   expect(tOf('x')(KEY)).toBe('Unknown wine');
 });
+
+describe('tForUser — one recipient', () => {
+  const { tForUser } = require('./recipientLanguage');
+
+  test('their language', async () => {
+    found([{ _id: 'a', preferences: { language: 'nb' } }]);
+    expect((await tForUser('a'))(KEY)).toBe('Ukjent vin (test)');
+  });
+
+  test('a failed lookup gives English, never an error', async () => {
+    User.find.mockReturnValue({ select: () => ({ lean: async () => { throw new Error('mongo went away'); } }) });
+    expect((await tForUser('a'))(KEY)).toBe('Unknown wine');
+  });
+});

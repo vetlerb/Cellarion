@@ -14,6 +14,14 @@
  *   - an MCP call is marked `via: 'mcp'` in the audit row, a web call is not.
  */
 
+jest.mock('../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { photos: { rejected: { title: 'Bildet ble avvist (test)', messageForWineWithReason: 'Bildet av «{{wine}}» fra {{producer}} ble avvist: {{reason}} (test)' } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/BottleImage', () => ({ findById: jest.fn(), updateMany: jest.fn(), updateOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn(), findByIdAndUpdate: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ findById: jest.fn(), updateMany: jest.fn() }));
@@ -43,6 +51,7 @@ const BOTTLE_ID = '64b0000000000000000000b1';
 const WINE_ID = '64b0000000000000000000f1';
 const ACTOR = '64b000000000000000000001';
 const UPLOADER = '64b000000000000000000002';
+const speaksNb = (id) => require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: id, preferences: { language: 'nb' } }] }) });
 const PROC = '/api/uploads/processed/front.webp';
 const OTHER = '/api/uploads/processed/current.webp';
 
@@ -221,6 +230,15 @@ describe('rejectImage — the uploader is told why', () => {
 
     expect(r.wineId).toBe(WINE_ID);
     expect(createNotification.mock.calls[0][3]).toBe('Your image for "Riesling" by Weingut X was rejected. Reason: Wrong wine.');
+  });
+
+  test('the uploader\'s language, English per key where it is missing', async () => {
+    speaksNb(UPLOADER);
+    BottleImage.findById.mockResolvedValue(makeImage({ wineDefinition: WINE_ID }));
+    WineDefinition.findById.mockReturnValue({ select: () => ({ lean: () => Promise.resolve(wineWithPicture(null)) }) });
+    await ops.rejectImage({ imageId: IMAGE_ID, actorId: ACTOR, reason: 'Feil vin.' });
+    expect(createNotification).toHaveBeenCalledWith(UPLOADER, 'image_rejected', 'Bildet ble avvist (test)',
+      'Bildet av «Riesling» fra Weingut X ble avvist: Feil vin. (test)', null);
   });
 
   test('without a reason the admin page\'s wording is unchanged', async () => {

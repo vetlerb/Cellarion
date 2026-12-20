@@ -25,7 +25,14 @@ jest.mock('../models/WineOwnerInquiry', () => ({
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ aggregate: jest.fn(), find: jest.fn(), findOne: jest.fn() }));
 jest.mock('../models/Cellar', () => ({ find: jest.fn() }));
-jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/User', () => ({ findById: jest.fn(), find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { ownerInquiry: { resolved: { message: 'Takk, svaret ditt avklarte {{wine}} (test)' } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('./notifications', () => ({
   createNotifications: jest.fn().mockResolvedValue(undefined),
   createNotification: jest.fn().mockResolvedValue(undefined),
@@ -344,6 +351,19 @@ describe('resolveOwnerInquiry', () => {
 
     expect(res.replySent).toBeNull();
     expect(createNotifications.mock.calls[0][0][0].message).toMatch(/Thank you/);
+  });
+
+  test('the thank-you is in each owner\'s language; the curator\'s own reply goes as written', async () => {
+    User.find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: oid('1'), preferences: { language: 'nb' } }] }) });
+    mockClaim(claimedDoc([answered[0]]));
+    mockBottleCellars();
+
+    await resolveOwnerInquiry({ inquiryId: INQUIRY, userId: ADMIN, note: NOTE });
+
+    const [item] = createNotifications.mock.calls[0][0];
+    // The title is not translated in the test language: English, per key.
+    expect(item.title).toBe('A curator replied about your wine');
+    expect(item.message).toMatch(/^Takk, svaret ditt avklarte .+ \(test\)$/);
   });
 
   test('nobody answered → nobody is notified (no "thanks for your answer" to non-answerers)', async () => {

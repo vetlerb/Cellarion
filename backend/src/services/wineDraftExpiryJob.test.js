@@ -8,6 +8,14 @@
  *     wine already in the registry the bottles are attached to it instead;
  *   - the creator is told either way, and one failing row never stops the sweep.
  */
+jest.mock('../models/User', () => ({ find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
+// English as shipped, plus a test language with part of the strings.
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { drafts: { merged: { message_one: '«{{wine}}»: {{count}} flaske flyttet til «{{match}}» (test)', message_other: '«{{wine}}»: {{count}} flasker flyttet til «{{match}}» (test)' } } } } };
+  const { tFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor };
+});
 jest.mock('../models/WineDefinition', () => ({ find: jest.fn(), updateOne: jest.fn() }));
 jest.mock('../models/Bottle', () => ({ exists: jest.fn(), distinct: jest.fn(async () => []) }));
 jest.mock('../models/DeletedBottle', () => ({ exists: jest.fn(), distinct: jest.fn() }));
@@ -29,6 +37,7 @@ const { runWineDraftExpirySweep } = require('./wineDraftExpiryJob');
 
 const NOW = new Date('2026-09-19T12:00:00.000Z');
 const ME = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+const speaksNb = (id) => require('../models/User').find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ _id: id, preferences: { language: 'nb' } }] }) });
 
 const leanChain = (rows) => {
   const q = { select: jest.fn(), limit: jest.fn(), lean: jest.fn(), sort: jest.fn() };
@@ -152,6 +161,18 @@ describe('expire pass', () => {
     expect(ops.attachDraftBottles).toHaveBeenCalledWith(expect.objectContaining({ _id: 'w2' }), 'tgt', { userId: ME, roles: [], req: null, auto: true, reason: 'expiry' });
     expect(createNotification).toHaveBeenCalledWith(ME, 'wine_draft_merged', expect.any(String), expect.stringMatching(/3 bottle/), '/wine-drafts');
     expect(r).toMatchObject({ merged: 1 });
+  });
+
+  test('the creator\'s language, with the bottles counted; the title untranslated there is English', async () => {
+    speaksNb(ME);
+    setup({ lapsed: [lapsedDraft()] });
+    Bottle.exists.mockResolvedValue({ _id: 'b' });
+    ops.publishDraft.mockResolvedValue({ ok: false, code: 'duplicate', match: { wine_id: 'tgt', name: 'Kaefferkopf', producer: 'Cave' } });
+    ops.attachDraftBottles.mockResolvedValue({ ok: true, bottlesMoved: 1 });
+    await runWineDraftExpirySweep(NOW);
+    const [, , title, message] = createNotification.mock.calls[0];
+    expect(title).toBe('Your draft matched a registry wine');
+    expect(message).toMatch(/^«.+»: 1 flaske flyttet til «Cave — Kaefferkopf» \(test\)$/);
   });
 
   test('one failing row is counted and the sweep continues', async () => {

@@ -22,6 +22,8 @@ const Cellar = require('../models/Cellar');
 const User = require('../models/User');
 const { CONSUMED_STATUSES, NOT_IN_CELLAR_STATUSES } = require('../config/constants');
 const { createNotifications, createNotification } = require('./notifications');
+const { tForUsers } = require('./recipientLanguage');
+const { tFor } = require('../utils/serverI18n');
 const { emailInquiryRecipients } = require('./ownerInquiryEmail');
 const { logAudit } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
@@ -323,15 +325,17 @@ async function respondToOwnerInquiry({ inquiryId, userId, response, via = 'rest'
   // review queue lives on /admin/wines; a somm asker reads answers over
   // MCP instead, so their notification carries no link.
   if (inquiry.askedBy) {
-    const label = [inquiry.wineDefinition?.producer, inquiry.wineDefinition?.name].filter(Boolean).join(' — ') || 'a wine';
-    User.findById(inquiry.askedBy).select('roles').lean()
+    User.findById(inquiry.askedBy).select('roles preferences.language').lean()
       .then((asker) => {
         const link = asker?.roles?.includes('admin') ? '/admin/wines' : null;
+        const t = tFor(asker?.preferences?.language);
+        const label = [inquiry.wineDefinition?.producer, inquiry.wineDefinition?.name].filter(Boolean).join(' — ')
+          || t('notifications.ownerInquiry.answered.someWine');
         return createNotification(
           inquiry.askedBy,
           'owner_inquiry_response',
-          'A bottle owner answered your inquiry',
-          `An owner of ${label} answered your question — it is waiting in the owner-inquiry queue.`,
+          t('notifications.ownerInquiry.answered.title'),
+          t('notifications.ownerInquiry.answered.message', { wine: label }),
           link,
           'community'
         );
@@ -471,15 +475,20 @@ async function createOwnerInquiry({ wineId, userId, via = 'rest', question, req 
   // which finds the owner's bottle when they click: a bottle link written now
   // goes dead when the bottle or its cellar is deleted later. Batch call: one
   // insertMany + capped push fan-out.
+  // Each owner reads it in their own language (one lookup for all).
   const label = wineLabel(wine);
-  createNotifications(recipients.map((r) => ({
-    userId: r.user,
-    type: 'owner_inquiry',
-    title: 'A curator has a question about your wine',
-    message: `Can you help verify the record for ${label}? Open your bottle to read and answer the question.`,
-    link: questionLink(inquiry._id),
-    category: 'community',
-  }))).catch(() => {});
+  const tOf = await tForUsers(recipients.map((r) => r.user)).catch(() => () => tFor());
+  createNotifications(recipients.map((r) => {
+    const t = tOf(r.user);
+    return {
+      userId: r.user,
+      type: 'owner_inquiry',
+      title: t('notifications.ownerInquiry.asked.title'),
+      message: t('notifications.ownerInquiry.asked.message', { wine: label }),
+      link: questionLink(inquiry._id),
+      category: 'community',
+    };
+  })).catch(() => {});
 
   // The email copy, in the background so the curator's call never waits on
   // mail (each send is bounded at 10 s). Who gets one, and the one-a-day
@@ -600,15 +609,20 @@ async function resolveOwnerInquiry({ inquiryId, userId, note, ownerReply, via = 
   // written (the wine-report close draws the same line). The link opens the
   // question, which finds a bottle of the wine the owner can open when they
   // click — the reply shows on its card.
-  const fallback = `Thank you — your answer helped settle the record for ${label}.`;
-  createNotifications(answered.map((r) => ({
-    userId: r.user,
-    type: 'owner_inquiry_resolved',
-    title: 'A curator replied about your wine',
-    message: cleanReply || fallback,
-    link: questionLink(inquiry._id),
-    category: 'community',
-  }))).catch(() => {});
+  // The curator's own reply goes as written; the title and the thank-you
+  // when there is none are in each owner's language.
+  const tOf = await tForUsers(answered.map((r) => r.user)).catch(() => () => tFor());
+  createNotifications(answered.map((r) => {
+    const t = tOf(r.user);
+    return {
+      userId: r.user,
+      type: 'owner_inquiry_resolved',
+      title: t('notifications.ownerInquiry.resolved.title'),
+      message: cleanReply || t('notifications.ownerInquiry.resolved.message', { wine: label }),
+      link: questionLink(inquiry._id),
+      category: 'community',
+    };
+  })).catch(() => {});
 
   return { ok: true, inquiry, notified: answered.length, replySent: cleanReply || null };
 }

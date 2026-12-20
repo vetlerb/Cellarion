@@ -15,4 +15,13 @@ async function tForUsers(userIds) {
   return (userId) => tFor(languages.get(String(userId)));
 }
 
-module.exports = { tForUsers };
+/** One recipient's t(). A failed lookup gives English: it never stops a notification. */
+async function tForUser(userId) {
+  try {
+    return (await tForUsers([userId]))(userId);
+  } catch {
+    return tFor();
+  }
+}
+
+module.exports = { tForUsers, tForUser };

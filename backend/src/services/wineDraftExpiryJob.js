@@ -26,15 +26,19 @@ const WineDefinition = require('../models/WineDefinition');
 const Bottle = require('../models/Bottle');
 const DeletedBottle = require('../models/DeletedBottle');
 const { createNotification } = require('./notifications');
+const { tForUser } = require('./recipientLanguage');
 
 const SWEEP_LIMIT = 200;
 const DRAFTS_LINK = '/wine-drafts';
 
 const label = (w) => (w.producer ? `${w.producer} — ${w.name}` : w.name);
 
-async function notify(userId, type, title, message) {
+// key is the notification's key under notifications.drafts; message picks
+// its sentence with the recipient's t().
+async function notify(userId, type, key, message) {
   try {
-    await createNotification(userId, type, title, message, DRAFTS_LINK);
+    const t = await tForUser(userId);
+    await createNotification(userId, type, t(`notifications.drafts.${key}.title`), message(t), DRAFTS_LINK);
   } catch (err) {
     console.warn('[wineDraftExpiryJob] notification failed (non-fatal):', err.message);
   }
@@ -70,9 +74,8 @@ async function runWineDraftExpirySweep(now = new Date()) {
     try {
       // Re-checked at write time: a bottle added since the scan cancels the warning.
       if (await Bottle.exists({ wineDefinition: w._id })) continue;
-      await notify(w.createdBy, 'wine_draft_expiring',
-        'A draft wine is about to expire',
-        `Your draft "${label(w)}" has no bottles and will be deleted in about a day. Add a bottle, edit it, or publish it to keep it.`);
+      await notify(w.createdBy, 'wine_draft_expiring', 'expiring',
+        (t) => t('notifications.drafts.expiring.message', { wine: label(w) }));
       await WineDefinition.updateOne(
         { _id: w._id, draft: true, draftExpiryWarnedAt: null },
         { $set: { draftExpiryWarnedAt: now } }
@@ -103,16 +106,18 @@ async function runWineDraftExpirySweep(now = new Date()) {
       const creator = String(wine.createdBy);
       const r = await ops.publishDraft(wine, { userId: creator, req: null, auto: true, reason: 'expiry' });
       if (r.ok) {
-        await notify(creator, 'wine_draft_published',
-          'Your draft wine was published',
-          `"${label(wine)}" sat untouched for ${ops.DRAFT_TTL_DAYS} days and has been published to the registry as it stood${r.pendingCuration ? ' (a curator will complete its producer)' : ''}.`);
+        await notify(creator, 'wine_draft_published', 'published',
+          (t) => t(r.pendingCuration ? 'notifications.drafts.published.messagePendingCuration' : 'notifications.drafts.published.message',
+            { wine: label(wine), count: ops.DRAFT_TTL_DAYS }));
         result.published += 1;
       } else if (r.code === 'duplicate' && r.match) {
         const a = await ops.attachDraftBottles(wine, r.match.wine_id, { userId: creator, roles: [], req: null, auto: true, reason: 'expiry' });
         if (a.ok) {
-          await notify(creator, 'wine_draft_merged',
-            'Your draft matched a registry wine',
-            `"${label(wine)}" sat untouched for ${ops.DRAFT_TTL_DAYS} days; the registry already held it, so your ${a.bottlesMoved} bottle(s) now sit on "${r.match.producer ? `${r.match.producer} — ` : ''}${r.match.name}".`);
+          await notify(creator, 'wine_draft_merged', 'merged',
+            (t) => t('notifications.drafts.merged.message', {
+              wine: label(wine), days: ops.DRAFT_TTL_DAYS, count: a.bottlesMoved,
+              match: `${r.match.producer ? `${r.match.producer} — ` : ''}${r.match.name}`,
+            }));
           result.merged += 1;
         } else {
           result.errors += 1;

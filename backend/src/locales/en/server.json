@@ -59,6 +59,54 @@
       "unknown": "Unknown wine",
       "someWine": "A wine"
     },
+    "photos": {
+      "someWine": "a wine",
+      "approved": {
+        "title": "Image approved",
+        "message": "Your image for {{wine}} has been approved.",
+        "messageForWine": "Your image for \"{{wine}}\" by {{producer}} has been approved."
+      },
+      "rejected": {
+        "title": "Image rejected",
+        "message": "Your image for {{wine}} was rejected by an admin.",
+        "messageForWine": "Your image for \"{{wine}}\" by {{producer}} was rejected by an admin.",
+        "messageWithReason": "Your image for {{wine}} was rejected. Reason: {{reason}}",
+        "messageForWineWithReason": "Your image for \"{{wine}}\" by {{producer}} was rejected. Reason: {{reason}}"
+      }
+    },
+    "drafts": {
+      "expiring": {
+        "title": "A draft wine is about to expire",
+        "message": "Your draft \"{{wine}}\" has no bottles and will be deleted in about a day. Add a bottle, edit it, or publish it to keep it."
+      },
+      "published": {
+        "title": "Your draft wine was published",
+        "message_one": "\"{{wine}}\" sat untouched for {{count}} day and has been published to the registry as it stood.",
+        "message_other": "\"{{wine}}\" sat untouched for {{count}} days and has been published to the registry as it stood.",
+        "messagePendingCuration_one": "\"{{wine}}\" sat untouched for {{count}} day and has been published to the registry as it stood (a curator will complete its producer).",
+        "messagePendingCuration_other": "\"{{wine}}\" sat untouched for {{count}} days and has been published to the registry as it stood (a curator will complete its producer)."
+      },
+      "merged": {
+        "title": "Your draft matched a registry wine",
+        "message_one": "\"{{wine}}\" sat untouched for {{days}} days; the registry already held it, so your {{count}} bottle now sits on \"{{match}}\".",
+        "message_other": "\"{{wine}}\" sat untouched for {{days}} days; the registry already held it, so your {{count}} bottles now sit on \"{{match}}\"."
+      }
+    },
+    "ownerInquiry": {
+      "asked": {
+        "title": "A curator has a question about your wine",
+        "message": "Can you help verify the record for {{wine}}? Open your bottle to read and answer the question."
+      },
+      "answered": {
+        "title": "A bottle owner answered your inquiry",
+        "message": "An owner of {{wine}} answered your question — it is waiting in the owner-inquiry queue.",
+        "someWine": "a wine"
+      },
+      "resolved": {
+        "title": "A curator replied about your wine",
+        "message": "Thank you — your answer helped settle the record for {{wine}}."
+      }
+    },
     "openBottle": {
       "title": "Open bottle — drink it now",
       "messageEndsToday": "{{wine}} is open and its freshness window ends today — finish it while it's still good.",
