@@ -79,6 +79,31 @@
         "message_one": "{{count}} bottle on order was expected by now, including {{wine}}. Has it arrived? Mark it as arrived, or update the expected month.",
         "message_other": "{{count}} bottles on order were expected by now, including {{wine}}. Have they arrived? Mark them as arrived, or update the expected month."
       }
+    },
+    "account": {
+      "apiDeprecation": {
+        "defaultName": "API token",
+        "routesFallback": "deprecated routes",
+        "routesAndMore": "{{routes}} and {{count}} more",
+        "title_one": "API token \"{{name}}\" uses a route that is going away",
+        "title_other": "API token \"{{name}}\" uses routes that are going away",
+        "reminderTitle_one": "Reminder: API token \"{{name}}\" uses a route that stops on {{date}}",
+        "reminderTitle_other": "Reminder: API token \"{{name}}\" uses routes that stop on {{date}}",
+        "message_one": "It still calls {{routes}}, which stops answering API tokens on {{date}}. GET /api/inventory covers most uses.",
+        "message_other": "It still calls {{routes}}, which stop answering API tokens on {{date}}. GET /api/inventory covers most uses.",
+        "reminderMessage_one": "It still calls {{routes}}, which stops answering API tokens on {{date}}, in {{days}} days. GET /api/inventory covers most uses.",
+        "reminderMessage_other": "It still calls {{routes}}, which stop answering API tokens on {{date}}, in {{days}} days. GET /api/inventory covers most uses."
+      },
+      "aiBudget": {
+        "approved": {
+          "title": "AI limit increase approved",
+          "message": "Your daily AI lookup limit has been raised to {{max}} until {{until}}. You can now retry the AI lookups in your import."
+        },
+        "denied": {
+          "title": "AI limit request reviewed",
+          "message": "Your request for a temporary AI limit increase was not granted this time. Your daily limit resets at midnight UTC, and your import continues to work with standard matching."
+        }
+      }
     }
   }
 }

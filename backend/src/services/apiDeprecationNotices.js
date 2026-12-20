@@ -28,6 +28,7 @@ const User = require('../models/User');
 const { SUNSET } = require('../config/apiDeprecations');
 const { matchedRoute } = require('./apiDeprecation');
 const { createNotification } = require('./notifications');
+const { tFor, localeFor } = require('../utils/serverI18n');
 const { sendApiDeprecationEmail, EMAIL_VERIFICATION_ENABLED } = require('./mailgun');
 const { logAudit } = require('./audit');
 
@@ -54,9 +55,9 @@ const EMAIL_TIMEOUT_MS = 10 * 1000;
 const TOKENS_LINK = '/settings#api-tokens';
 const MAX_ROUTES_SHOWN = 5;
 
-const OWNER_FIELDS = 'email emailVerified emailOptOutAt username displayName isDemo deletionScheduledFor';
+const OWNER_FIELDS = 'email emailVerified emailOptOutAt username displayName isDemo deletionScheduledFor preferences.language';
 
-const longDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const longDate = (d, locale = 'en-GB') => new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const forSunset = (mark) => !!(mark && mark.sunset && new Date(mark.sunset).getTime() === SUNSET.getTime());
 
 function withTimeout(promise) {
@@ -139,20 +140,26 @@ async function notifyFirstUse(tokenId, now = new Date()) {
   return sendNotice(token, { now, owner });
 }
 
-function noticeText(token, { reminderDays, daysLeft }) {
-  const name = String(token.name || 'API token').replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
+// In the owner's language; the date in the locale of the sentence it is in.
+// The count picks "a route" or "routes": one route is _one, none or many _other.
+function noticeText(token, { reminderDays, daysLeft, language }) {
+  const t = tFor(language);
+  const A = 'notifications.account.apiDeprecation';
+  const name = String(token.name || t(`${A}.defaultName`)).replace(/[\r\n]+/g, ' ').trim().slice(0, 60);
   const routes = token.deprecatedUse?.routes || [];
   const shown = routes.slice(0, MAX_ROUTES_SHOWN);
   const more = routes.length - shown.length;
-  const list = more > 0 ? `${shown.join(', ')} and ${more} more` : (shown.join(', ') || 'deprecated routes');
-  const date = longDate(SUNSET);
-  const one = routes.length === 1;
+  const list = more > 0
+    ? t(`${A}.routesAndMore`, { routes: shown.join(', '), count: more })
+    : (shown.join(', ') || t(`${A}.routesFallback`));
+  const count = routes.length === 1 ? 1 : Math.max(routes.length, 2);
+  const titleKey = reminderDays ? `${A}.reminderTitle` : `${A}.title`;
+  const messageKey = reminderDays ? `${A}.reminderMessage` : `${A}.message`;
+  const suffix = count === 1 ? '_one' : '_other';
+  const dateIn = (key) => longDate(SUNSET, localeFor(language, `${key}${suffix}`));
   return {
-    title: reminderDays
-      ? `Reminder: API token "${name}" uses ${one ? 'a route that stops' : 'routes that stop'} on ${date}`
-      : `API token "${name}" uses ${one ? 'a route that is' : 'routes that are'} going away`,
-    message: `It still calls ${list}, which ${one ? 'stops' : 'stop'} answering API tokens on ${date}`
-      + `${reminderDays ? `, in ${daysLeft} days` : ''}. GET /api/inventory covers most uses.`,
+    title: t(titleKey, { name, count, date: dateIn(titleKey) }),
+    message: t(messageKey, { routes: list, count, days: daysLeft, date: dateIn(messageKey) }),
   };
 }
 
@@ -167,7 +174,7 @@ async function sendNotice(token, { reminderDays = null, now = new Date(), owner 
 
   const routes = token.deprecatedUse?.routes || [];
   const daysLeft = Math.max(1, Math.ceil((SUNSET.getTime() - now.getTime()) / DAY_MS));
-  const { title, message } = noticeText(token, { reminderDays, daysLeft });
+  const { title, message } = noticeText(token, { reminderDays, daysLeft, language: user.preferences?.language });
   await createNotification(user._id, 'api_deprecation', title, message, TOKENS_LINK);
 
   let emailed = false;

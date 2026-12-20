@@ -18,6 +18,15 @@ jest.mock('../models/User', () => ({ findById: jest.fn(), find: jest.fn() }));
 jest.mock('./notifications', () => ({ createNotification: jest.fn(async () => [{}]) }));
 jest.mock('./mailgun', () => ({ sendApiDeprecationEmail: jest.fn(async () => {}), EMAIL_VERIFICATION_ENABLED: true }));
 jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../utils/serverI18n', () => {
+  const actual = jest.requireActual('../utils/serverI18n');
+  const nb = { server: { notifications: { account: { apiDeprecation: {
+    title_one: 'API-nøkkelen «{{name}}» bruker en rute som forsvinner (test)',
+    message_one: 'Den kaller fortsatt {{routes}}, som slutter å svare {{date}} (test)',
+  } } } } };
+  const { tFor, localeFor } = actual.createServerI18n({ en: actual.loadResources().en, nb });
+  return { ...actual, tFor, localeFor };
+});
 
 const ApiToken = require('../models/ApiToken');
 const User = require('../models/User');
@@ -60,6 +69,16 @@ beforeEach(() => {
 });
 
 describe('markTokenDeprecatedUse', () => {
+  test("the notice is in the owner's language, with the date written the way that language writes it", async () => {
+    User.findById.mockReturnValue(query(owner({ preferences: { language: 'nb' } })));
+    ApiToken.findOneAndUpdate.mockReturnValue(query({ _id: 'tok1', user: 'u1', name: 'Home Assistant', deprecatedUse: marked() }));
+    await markTokenDeprecatedUse({ _id: 'tok1', user: 'u1', origin: 'personal' }, req(), ok, NOW);
+    const [, , title, message] = createNotification.mock.calls[0];
+    expect(title).toBe('API-nøkkelen «Home Assistant» bruker en rute som forsvinner (test)');
+    expect(message).toContain(ROUTE);
+    expect(message).toContain('1. mai 2027');
+  });
+
   test('the owner is read before the notice is claimed: a failed read leaves it for the next call', async () => {
     ApiToken.findOneAndUpdate.mockReturnValue(query({ _id: 'tok1', user: 'u1', name: 'Home Assistant', deprecatedUse: marked() }));
     User.findById.mockImplementation(() => { throw new Error('primary stepped down'); });

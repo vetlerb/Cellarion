@@ -20,8 +20,13 @@ const User = require('../../models/User');
 const { requireAuth, requireRole } = require('../../middleware/auth');
 const { logAudit } = require('../../services/audit');
 const { createNotification } = require('../../services/notifications');
+const { tForUsers } = require('../../services/recipientLanguage');
+const { tFor } = require('../../utils/serverI18n');
 const { parsePagination } = require('../../utils/pagination');
 const { isValidId } = require('../../utils/validation');
+
+// The member's t(); English when the lookup fails.
+const tForMember = async (userId) => (await tForUsers([userId]).catch(() => () => tFor()))(userId);
 
 router.use(requireAuth, requireRole('admin'));
 
@@ -124,11 +129,12 @@ router.patch('/:id', async (req, res) => {
         { userId: request.user, grantedMax, days }
       );
 
+      const t = await tForMember(request.user);
       createNotification(
         request.user,
         'ai_budget_approved',
-        'AI limit increase approved',
-        `Your daily AI lookup limit has been raised to ${grantedMax} until ${grantedUntil.toISOString().slice(0, 10)}. You can now retry the AI lookups in your import.`,
+        t('notifications.account.aiBudget.approved.title'),
+        t('notifications.account.aiBudget.approved.message', { max: grantedMax, until: grantedUntil.toISOString().slice(0, 10) }),
         null
       );
     } else {
@@ -145,11 +151,12 @@ router.patch('/:id', async (req, res) => {
         { userId: request.user }
       );
 
+      const t = await tForMember(request.user);
       createNotification(
         request.user,
         'ai_budget_denied',
-        'AI limit request reviewed',
-        'Your request for a temporary AI limit increase was not granted this time. Your daily limit resets at midnight UTC, and your import continues to work with standard matching.',
+        t('notifications.account.aiBudget.denied.title'),
+        t('notifications.account.aiBudget.denied.message'),
         null
       );
     }
