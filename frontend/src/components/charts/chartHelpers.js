@@ -24,12 +24,6 @@ export const REASON_COLORS = {
   other:  '#8A8580',
 };
 
-export const COUNTRY_COLORS = [
-  '#7A1E2D', '#8C2A3A', '#A03648', '#621826', '#4D1220',
-  '#D4A373', '#C49363', '#B48353', '#A47343', '#946333',
-  '#5B8DB8', '#4B7DA8', '#3B6D98', '#2B5D88', '#1B4D78',
-];
-
 // Grapes are coloured like the wine in the glass. The best-known grapes have
 // a tone of their own (--grape-* in index.css, one set for both themes), looked up by
 // name with the usual synonyms. Any other grape takes its skin colour from the

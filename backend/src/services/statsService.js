@@ -79,6 +79,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
   const byType        = {};
   const byCountry     = {}; // name → { count, code }
   const byRegion      = {};
+  const typesByPlace  = { country: {}, region: {}, producer: {} }; // name → { type → count }
   const byGrape       = {};
   const grapeColour   = {}; // name → 'Red' | 'White' (the taxonomy's skin colour)
   const byVintage     = {};
@@ -120,13 +121,22 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     if (!byCountry[country]) byCountry[country] = { count: 0, code: wd?.country?.code || null };
     byCountry[country].count++;
     if (wd?.region?.name) byRegion[wd.region.name] = (byRegion[wd.region.name] || 0) + 1;
+    const countType = (kind, name) => {
+      const t = typesByPlace[kind][name] || (typesByPlace[kind][name] = {});
+      t[type] = (t[type] || 0) + 1;
+    };
+    countType('country', country);
+    if (wd?.region?.name) countType('region', wd.region.name);
     for (const g of (wd?.grapes || [])) {
       const gn = g.name || 'Unknown';
       byGrape[gn] = (byGrape[gn] || 0) + 1;
       if (g.color && !grapeColour[gn]) grapeColour[gn] = g.color;
     }
 
-    if (wd?.producer) byProducer[wd.producer] = (byProducer[wd.producer] || 0) + 1;
+    if (wd?.producer) {
+      byProducer[wd.producer] = (byProducer[wd.producer] || 0) + 1;
+      countType('producer', wd.producer);
+    }
 
     const vintage = b.vintage || 'NV';
     byVintage[vintage] = (byVintage[vintage] || 0) + 1;
@@ -433,8 +443,8 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
       regretIndex,
     },
     byType,
-    byCountry: Object.entries(byCountry).sort((a, b) => b[1].count - a[1].count).map(([name, d]) => ({ name, count: d.count, code: d.code })),
-    byRegion:  sortDesc(byRegion),
+    byCountry: Object.entries(byCountry).sort((a, b) => b[1].count - a[1].count).map(([name, d]) => ({ name, count: d.count, code: d.code, types: typesByPlace.country[name] })),
+    byRegion:  sortDesc(byRegion).map((r) => ({ ...r, types: typesByPlace.region[r.name] })),
     byGrape:   sortDesc(byGrape).map((g) => ({ ...g, color: grapeColour[g.name] || null })),
     byVintage: [
       ...Object.entries(byVintage).filter(([y]) => y !== 'NV').sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10)).map(([year, count]) => ({ year, count })),
@@ -467,7 +477,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     joyPerDollar,
     regretSignal,
     pace,
-    topProducers: Object.entries(byProducer).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count })),
+    topProducers: Object.entries(byProducer).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([name, count]) => ({ name, count, types: typesByPlace.producer[name] })),
     allProducers: Object.entries(byProducer).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count })),
     // Full (untruncated) grape/region breakdowns. byGrape/byRegion above are
     // capped at the top 15 for the Statistics charts; Smart Restock needs the

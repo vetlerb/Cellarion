@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getValueHistory } from '../api/stats';
-import { TYPE_COLORS, COUNTRY_COLORS, grapeColours, fmt, fmtRating, fmtCurrency, filteredBottlesUrl } from '../components/charts/chartHelpers';
+import { TYPE_COLORS, grapeColours, fmt, fmtRating, fmtCurrency, filteredBottlesUrl } from '../components/charts/chartHelpers';
 import scrollBelowNavbar from '../utils/scrollBelowNavbar';
 import DonutChart from '../components/charts/DonutChart';
 import HBarChart from '../components/charts/HBarChart';
@@ -63,10 +63,19 @@ function EmptyCollection() {
 }
 
 // ── Main Statistics Page ──────────────────────────────────────────────────────
+// The order of the wine-type parts in a split bar: as the type chart lists them.
+const SPLIT_TYPE_ORDER = ['red', 'white', 'ros\u00e9', 'sparkling', 'dessert', 'fortified', 'other', 'unknown'];
+
 function Statistics() {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
   const placeLabel = (item) => taxonomyName(item.name, taxonomyNames);
+  // Country, region and producer bars split by wine type, in the colours of the type chart.
+  const typeSplit = {
+    order: SPLIT_TYPE_ORDER,
+    colors: TYPE_COLORS,
+    label: (type) => t(`statistics.typeLabels.${type}`, { defaultValue: type }),
+  };
   const { apiFetch } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats]  = useState(null);
@@ -404,8 +413,8 @@ function Statistics() {
           <h2 className="stats-card-title">{t('statistics.sections.topOrigins')}</h2>
           <HBarChart
             data={byCountry}
-            colors={COUNTRY_COLORS}
             label={placeLabel}
+            segments={typeSplit}
             onItemClick={(item) => goWithFilter({ country: item.name })}
           />
         </div>
@@ -427,7 +436,7 @@ function Statistics() {
             <HBarChart
               data={byRegion}
               label={placeLabel}
-              colors={['#7aade0', '#6a9dd0', '#5a8dc0', '#4a7db0', '#3a6da0']}
+              segments={typeSplit}
               onItemClick={(item) => goWithFilter({ region: item.name })}
             />
           </div>
@@ -439,7 +448,7 @@ function Statistics() {
             <h2 className="stats-card-title">{t('statistics.sections.topProducers')}</h2>
             <HBarChart
               data={topProducers}
-              colors={['#D4A070', '#C4906A', '#B48064', '#A4705E', '#946058']}
+              segments={typeSplit}
               onItemClick={(item) => goWithFilter({ producer: item.name })}
             />
           </div>
