@@ -34,7 +34,8 @@ jest.mock('fs', () => {
   const real = jest.requireActual('fs');
   return {
     ...real,
-    readFileSync: jest.fn(),
+    // The server's notification strings (utils/serverI18n) are read for real.
+    readFileSync: jest.fn((p, ...rest) => (String(p).includes('/locales/') ? real.readFileSync(p, ...rest) : undefined)),
     writeFileSync: jest.fn(),
     existsSync: jest.fn((p) => (String(p).startsWith('/app/uploads') ? true : real.existsSync(p))),
     promises: { unlink: jest.fn().mockResolvedValue(undefined), readdir: jest.fn(), stat: jest.fn() },
