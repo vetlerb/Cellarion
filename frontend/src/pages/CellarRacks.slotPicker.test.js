@@ -374,3 +374,21 @@ test('the demo is not offered "Add a new bottle here": it cannot add bottles', a
   await within(popup).findByText('Château Margaux');
   expect(within(popup).queryByRole('button', { name: 'racks.addNewHere' })).not.toBeInTheDocument();
 });
+
+test('?rack= scrolls to its rack, but not once the page is gone', async () => {
+  setup();
+  const byId = vi.spyOn(document, 'getElementById');
+  const looked = () => byId.mock.calls.filter(([elementId]) => elementId === 'rack-r1').length;
+  const wait = () => new Promise((r) => { setTimeout(r, 150); });
+
+  const first = renderAt('/cellars/c1/racks?rack=r1');
+  await waitFor(() => expect(looked()).toBe(1));
+  first.unmount();
+
+  const second = renderAt('/cellars/c1/racks?rack=r1');
+  await screen.findByRole('button', { name: 'slot-1' });
+  second.unmount();
+  await wait();
+  expect(looked()).toBe(1);
+  byId.mockRestore();
+});
