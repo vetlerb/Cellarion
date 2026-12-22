@@ -13,14 +13,14 @@
 
 process.env.JWT_SECRET = 'test-secret';
 
-jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
+jest.mock('../services/audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('../services/notifications', () => ({ createNotification: jest.fn(async () => {}) }));
 jest.mock('../services/eventBus', () => ({ emit: jest.fn(), dropToken: jest.fn() }));
 jest.mock('../config/rateLimits', () => ({
   get: () => ({ auth: { max: 1000 }, api: { max: 1000 }, write: { max: 1000 } }),
 }));
 jest.mock('../utils/cellarAccess', () => ({ getCellarRole: jest.fn() }));
-jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/User', () => ({ findById: jest.fn(), find: jest.fn() }));
 // English as shipped, plus a test language with part of the climate strings.
 jest.mock('../utils/serverI18n', () => {
   const actual = jest.requireActual('../utils/serverI18n');
@@ -88,7 +88,7 @@ const Cellar = require('../models/Cellar');
 const ClimateDevice = require('../models/ClimateDevice');
 const ClimateReading = require('../models/ClimateReading');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
 const eventBus = require('../services/eventBus');
 const climateRouter = require('./climate');
@@ -152,8 +152,8 @@ const chain = (result) => {
 
 // ─────────────────────────────────────────────────────────────────────────────
 describe('POST /api/climate/ingest', () => {
-  // The owner's language is read with the cellar on every post.
-  const ownerSpeaks = (language) => User.findById.mockReturnValue({ select: () => ({ lean: async () => ({ _id: 'u1', preferences: { language } }) }) });
+  // The owner's language is read only when a post makes a notification.
+  const ownerSpeaks = (language) => User.find.mockReturnValue({ select: () => ({ lean: async () => [{ _id: 'u1', preferences: { language } }] }) });
   beforeEach(() => ownerSpeaks(undefined));
 
   test('rejects without auth', async () => {
@@ -426,12 +426,37 @@ describe('POST /api/climate/ingest', () => {
 
     await deviceRequest({ readings: [{ channel: 'ambient', type: 'temperature', value: 19.5 }] });
 
-    expect(User.findById).toHaveBeenCalledWith('u1');
+    expect(User.find).toHaveBeenCalledTimes(1);
     // The message of back-online is not translated in the test language: English, per key.
     expect(createNotification).toHaveBeenCalledWith('u1', 'climate_recovered', 'Sensoren er tilbake: Cellar ESP32 (test)',
       'The sensor is posting readings again.', `/cellars/${OID2}`);
     expect(createNotification).toHaveBeenCalledWith('u1', 'climate_alert', 'Klimavarsel: Main (test)',
       '«ambient» temperatur er 19,5 °C, utenfor 8–16,5 °C (test)', `/cellars/${OID2}`);
+  });
+
+  test('a post that notifies nobody looks no language up', async () => {
+    ClimateDevice.findOne.mockResolvedValue(fakeDevice());
+    const res = await deviceRequest({ readings: [{ channel: 'ambient', type: 'temperature', value: 12 }] });
+    expect(res.status).toBe(202);
+    expect(User.find).not.toHaveBeenCalled();
+  });
+
+  test('a failed language lookup is logged, the reading is accepted and the notification is in English', async () => {
+    User.find.mockReturnValue({ select: () => ({ lean: async () => { throw new Error('db down'); } }) });
+    ClimateDevice.findOne.mockResolvedValue(fakeDevice({ offlineNotifiedAt: new Date() }));
+    const res = await deviceRequest({ readings: [{ channel: 'ambient', type: 'temperature', value: 12 }] });
+    expect(res.status).toBe(202);
+    expect(createNotification).toHaveBeenCalledWith('u1', 'climate_recovered', 'Sensor back online: Cellar ESP32',
+      'The sensor is posting readings again.', '/settings#climate');
+    expect(logger.warn).toHaveBeenCalledWith({ err: 'db down', recipients: 1 }, expect.any(String));
+  });
+
+  test('a notification that fails is logged and does not refuse the reading', async () => {
+    createNotification.mockRejectedValueOnce(new Error('no bell'));
+    ClimateDevice.findOne.mockResolvedValue(fakeDevice({ offlineNotifiedAt: new Date() }));
+    const res = await deviceRequest({ readings: [{ channel: 'ambient', type: 'temperature', value: 12 }] });
+    expect(res.status).toBe(202);
+    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ err: 'no bell', type: 'climate_recovered' }), expect.any(String));
   });
 });
 
@@ -677,8 +702,6 @@ describe('cellar-facing reads + config', () => {
 // A template that emits `unit: null` when no unit is
 // configured, or a lower-case letter, is not a rejection.
 describe('climate ingest — the unit field, leniently', () => {
-  beforeEach(() => User.findById.mockReturnValue({ select: () => ({ lean: async () => null }) }));
-
   test('null means °C and a lower-case f is °F', async () => {
     const device = fakeDevice();
     ClimateDevice.findOne.mockResolvedValue(device);

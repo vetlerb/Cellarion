@@ -9,8 +9,9 @@ const User = require('../models/User');
 const { requireAuth } = require('../middleware/auth');
 const { getCellarRole } = require('../utils/cellarAccess');
 const { isValidId } = require('../utils/validation');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const { createNotification } = require('../services/notifications');
+const { languagesOf } = require('../services/recipientLanguage');
 const { tFor } = require('../utils/serverI18n');
 const { effectiveClimateConfig, evaluateDeviceAlerts } = require('../services/climateAlerts');
 const eventBus = require('../services/eventBus');
@@ -172,14 +173,10 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
     const cellarPromise = device.cellar
       ? Cellar.findOne({ _id: device.cellar, deletedAt: null }).select('name climate user')
       : Promise.resolve(null);
-    // The owner's language, for any notification this post makes, is read
-    // alongside: no extra round trip on the ingest path.
-    const [, cellar, owner] = await Promise.all([
+    const [, cellar] = await Promise.all([
       docs.length > 0 ? ClimateReading.insertMany(docs, { ordered: false }) : Promise.resolve(),
       cellarPromise,
-      User.findById(device.user).select('preferences.language').lean(),
     ]);
-    const language = owner?.preferences?.language;
 
     // Update the last-value cache from GRANTED readings only.
     for (const a of granted) {
@@ -200,7 +197,7 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
 
     // Threshold alerts against the assigned cellar (mutates channel alert state
     // in memory; persisted below).
-    const notifications = evaluateDeviceAlerts(device, cellar, now, language);
+    const notifications = evaluateDeviceAlerts(device, cellar, now);
 
     // Persist atomically: $inc the day counter (never a stale read-modify-write
     // that a concurrent post could clobber or that could throw a VersionError
@@ -228,13 +225,20 @@ router.post('/ingest', requireAuth, ingestLimiter, async (req, res) => {
     );
 
     const link = cellar ? `/cellars/${cellar._id}` : '/settings#climate';
-    if (wasOffline) {
-      const t = tFor(language);
-      createNotification(device.user, 'climate_recovered', t('notifications.climate.backOnline.title', { device: device.name }),
-        t('notifications.climate.backOnline.message'), link).catch(() => {});
-    }
-    for (const n of notifications) {
-      createNotification(device.user, n.type, n.title, n.message, link).catch(() => {});
+    if (wasOffline || notifications.length > 0) {
+      // Few posts notify, so only those look the owner's language up.
+      const language = (await languagesOf([device.user]))(device.user);
+      const notify = (type, title, message) => createNotification(device.user, type, title, message, link)
+        .catch((err) => logger.warn({ err: err.message, device: String(device._id), type }, 'Climate notification failed'));
+      if (wasOffline) {
+        const t = tFor(language);
+        notify('climate_recovered', t('notifications.climate.backOnline.title', { device: device.name }),
+          t('notifications.climate.backOnline.message'));
+      }
+      for (const n of notifications) {
+        const { title, message } = n.write(language);
+        notify(n.type, title, message);
+      }
     }
 
     // Nudge any open SSE streams (no data - clients refresh via REST).

@@ -48,7 +48,7 @@ jest.mock('../models/WineOwnerInquiry', () => ({
   find: jest.fn(() => ({ select: () => ({ lean: () => Promise.resolve([]) }) })),
   findOne: jest.fn(),
 }));
-jest.mock('../models/User', () => ({ findById: jest.fn() }));
+jest.mock('../models/User', () => ({ findById: jest.fn(), find: () => ({ select: () => ({ lean: async () => [] }) }) }));
 jest.mock('../models/WineEmbedding', () => ({ findOne: jest.fn() }));
 jest.mock('../models/McpActionLog', () => ({ create: jest.fn(), findOne: jest.fn(), findOneAndUpdate: jest.fn() }));
 jest.mock('../models/WineVintageProfile', () => ({ find: jest.fn(), findById: jest.fn(), findOne: jest.fn(), countDocuments: jest.fn(), deleteOne: jest.fn(), findOneAndUpdate: jest.fn() }));

@@ -25,7 +25,7 @@ jest.mock('../models/Bottle', () => ({ exists: jest.fn(), distinct: jest.fn(asyn
 jest.mock('../models/Cellar', () => ({ distinct: jest.fn(), find: jest.fn(() => ({ select: () => ({ lean: async () => [] }) })) }));
 jest.mock('../models/WineDefinition', () => ({ findById: jest.fn() }));
 jest.mock('../models/WineCorrectionProposal', () => ({ create: jest.fn() }));
-jest.mock('./audit', () => ({ logAudit: jest.fn() }));
+jest.mock('./audit', () => ({ logAudit: jest.fn(), logger: { warn: jest.fn() } }));
 jest.mock('./proposalDirectApply', () => ({ classifyProposal: jest.fn(), countHoldingMembers: jest.fn() }));
 jest.mock('./wineProposalDecisionOps', () => ({ approveProposal: jest.fn() }));
 jest.mock('./contributionGate', () => ({ checkContributionGate: jest.fn(async () => ({ ok: true, user: {} })) }));
@@ -38,6 +38,7 @@ const Cellar = require('../models/Cellar');
 const WineDefinition = require('../models/WineDefinition');
 const WineCorrectionProposal = require('../models/WineCorrectionProposal');
 const { logAudit } = require('./audit');
+const User = require('../models/User');
 const { classifyProposal, countHoldingMembers } = require('./proposalDirectApply');
 const { approveProposal } = require('./wineProposalDecisionOps');
 const { checkContributionGate } = require('./contributionGate');
@@ -245,6 +246,18 @@ describe('markNotWineByMember — gate and co-holders', () => {
       'A drink in your cellar moved to Other', expect.stringContaining('"Vintage Cider"'));
     expect(createNotification).not.toHaveBeenCalledWith(USER, expect.anything(), expect.anything(), expect.anything());
     expect(bumpWineOwners).toHaveBeenCalledWith([WINE_ID]);
+  });
+
+  test('a failed language lookup still tells the other holders, in English', async () => {
+    WineDefinition.findById.mockResolvedValue(cider());
+    Bottle.distinct.mockResolvedValueOnce(['cellar-1']);
+    Cellar.find.mockReturnValueOnce({ select: () => ({ lean: async () => [{ user: USER, members: [{ user: OTHER_USER }] }] }) });
+    User.find.mockReturnValueOnce({ select: () => ({ lean: async () => { throw new Error('db down'); } }) });
+
+    await markNotWineByMember({ wineId: WINE_ID, userId: USER, via: 'member' });
+
+    expect(createNotification).toHaveBeenCalledWith(OTHER_USER, 'wine_moved_to_other',
+      'A drink in your cellar moved to Other', expect.stringContaining('"Vintage Cider"'));
   });
 
   test('a filed move (many holders) notifies nobody yet', async () => {

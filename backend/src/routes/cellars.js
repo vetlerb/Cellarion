@@ -7,7 +7,7 @@ const Rack = require('../models/Rack');
 const AuditLog = require('../models/AuditLog');
 const WineRequest = require('../models/WineRequest');
 const { getCellarRole } = require('../utils/cellarAccess');
-const { logAudit } = require('../services/audit');
+const { logAudit, logger } = require('../services/audit');
 const { createCellar } = require('../services/rackOps');
 const { listOpenBottles } = require('../services/openBottleList');
 const { createNotification } = require('../services/notifications');
@@ -1264,7 +1264,7 @@ router.post('/:id/transfer-ownership', requireNonDemo, async (req, res) => {
       t('notifications.sharing.ownershipReceived.title'),
       t('notifications.sharing.ownershipReceived.message', { cellar: result.cellar.name, count: result.bottlesMoved }),
       `/cellars/${result.cellar._id}`,
-    ).catch((err) => console.error('[cellars] transfer notification failed:', err.message));
+    ).catch((err) => logger.warn({ err: err.message, cellarId: String(result.cellar._id) }, 'Cellar transfer notification failed'));
 
     res.json({
       cellar: { _id: result.cellar._id, name: result.cellar.name, user: result.cellar.user },
