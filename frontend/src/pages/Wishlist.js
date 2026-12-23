@@ -7,6 +7,8 @@ import Modal from '../components/Modal';
 import AddToCellarButton from '../components/AddToCellarButton';
 import './AddBottle.css';
 import WineImage from '../components/WineImage';
+import BottlePlaceholder from '../components/BottlePlaceholder';
+import { getWineImageUrl } from '../utils/wineImageUrl';
 import { swatchType, wineTypeLabel } from '../utils/wineColour';
 import { WINE_TYPES } from '../config/wineTypes';
 import './Wishlist.css';
@@ -209,9 +211,13 @@ function Wishlist() {
     }
   };
 
-  const wineImage = (wd) => (
-    <WineImage image={wd?.image} alt={wd?.name} className="wishlist-wine-img" wineType={swatchType(wd)} placeholder="wishlist-wine-placeholder" />
-  );
+  const wineImage = (wd) => (getWineImageUrl(wd?.image) ? (
+    <WineImage image={wd.image} alt={wd.name} className="wishlist-wine-img" />
+  ) : (
+    <div className="wishlist-wine-placeholder">
+      <BottlePlaceholder wine={wd} compact />
+    </div>
+  ));
 
   return (
     <div className="wishlist-page">
