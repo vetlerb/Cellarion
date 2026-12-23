@@ -27,6 +27,14 @@ const PRIORITY_KEYS = { high: 'wishlist.priorityHigh', medium: 'wishlist.priorit
 // GET /api/wishlist filters it the same way.
 const TYPE_FILTERS = [...WINE_TYPES, 'other'];
 
+// The wine's public page, or null for a wine that has none: a drink that is
+// not wine and a wine not yet fully identified answer 404 there
+// (GET /api/wines/:idOrSlug/public).
+function winePagePath(wine) {
+  if (!wine?._id || wine.nonWine || wine.pendingIdentity) return null;
+  return `/wines/${wine.slug || wine._id}`;
+}
+
 function Wishlist() {
   const { t } = useTranslation();
   const taxonomyNames = useTaxonomyNames();
@@ -279,6 +287,7 @@ function Wishlist() {
           <div className="wishlist-list">
             {items.map(item => {
               const wd = item.wineDefinition;
+              const winePath = winePagePath(wd);
               return (
                 <div key={item._id} className={`wishlist-item ${item.status === 'bought' ? 'wishlist-item--bought' : ''}`}>
                   <div className="wishlist-item-image">
@@ -286,7 +295,9 @@ function Wishlist() {
                   </div>
                   <div className="wishlist-item-body">
                     <div className="wishlist-item-top">
-                      <h3 className="wishlist-item-name">{wd?.name}</h3>
+                      <h3 className="wishlist-item-name">
+                        {winePath ? <Link to={winePath}>{wd.name}</Link> : wd?.name}
+                      </h3>
                       <span className={`badge wishlist-priority-badge priority-${item.priority}`}>
                         {t(PRIORITY_KEYS[item.priority])}
                       </span>
