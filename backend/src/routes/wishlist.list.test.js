@@ -10,7 +10,7 @@ process.env.JWT_SECRET = 'test-secret';
 jest.mock('../services/audit', () => ({ logAudit: jest.fn() }));
 jest.mock('../services/indexNow', () => ({ submitUrls: jest.fn() }));
 jest.mock('../services/findOrCreateWine', () => ({ findOrCreateWine: jest.fn() }));
-jest.mock('../models/WishlistItem', () => ({ aggregate: jest.fn() }));
+jest.mock('../models/WishlistItem', () => ({ aggregate: jest.fn(), findById: jest.fn() }));
 jest.mock('../models/User', () => ({ exists: jest.fn(async () => ({ _id: 'u1' })) }));
 jest.mock('../models/WineDefinition', () => ({ findOne: jest.fn() }));
 
@@ -51,4 +51,21 @@ test('the joined wine carries no contributor field and no curation internal', as
     'wineDefinition.normalizedKey', 'wineDefinition.canonicalKey',
     'wineDefinition.scanImage', 'wineDefinition.scanImageBack', 'wineDefinition.scanFieldConflicts',
   ]));
+});
+
+test('an updated item carries the fields the list reads to leave out the wine page link', async () => {
+  const stored = { _id: '64b0000000000000000000ee', user: { toString: () => USER_ID }, status: 'wanted', save: jest.fn(async () => {}) };
+  const populate = jest.fn(async () => stored);
+  WishlistItem.findById.mockImplementation(() => Object.assign(Promise.resolve(stored), { populate }));
+
+  const res = await fetch(`${baseUrl}/api/wishlist/${stored._id}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${jwt.sign({ id: USER_ID, roles: ['user'] }, 'test-secret')}`,
+    },
+    body: JSON.stringify({ status: 'bought' }),
+  });
+  expect(res.status).toBe(200);
+  expect(populate.mock.calls[0][0].select.split(' ')).toEqual(expect.arrayContaining(['slug', 'nonWine', 'pendingIdentity']));
 });

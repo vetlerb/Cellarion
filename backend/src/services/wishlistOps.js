@@ -27,7 +27,7 @@ const VINTAGE_MAX = 20;
 // scanImage, normalizedKey or canonicalKey: a pending row's normalizedKey IS
 // `pending~<creator-id>:…`, so a bare populate handed out another user's id.
 const WINE_RESPONSE_SELECT =
-  'name producer slug type colour appellation classification country region grapes image communityRating aiProfile lwin pendingIdentity';
+  'name producer slug type colour appellation classification country region grapes image communityRating aiProfile lwin pendingIdentity nonWine';
 
 const err = (status, message, extra = {}) => ({ error: { status, message, ...extra } });
 // REST answers this one with its code (errorBody); MCP sends the English.

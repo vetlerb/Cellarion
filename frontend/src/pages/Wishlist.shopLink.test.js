@@ -57,8 +57,10 @@ test('no link without a shop link, and never one for an address that is not http
   renderPage();
   await screen.findByText('Wine i2');
 
-  expect(within(itemOf('Wine i2')).queryByRole('link')).toBeNull();
-  expect(within(itemOf('Wine i3')).queryByRole('link')).toBeNull();
+  const shopLinkIn = (name) => within(itemOf(name)).queryByRole('link', { name: /shopLinkAt/ });
+  expect(shopLinkIn('Wine i1')).not.toBeNull();
+  expect(shopLinkIn('Wine i2')).toBeNull();
+  expect(shopLinkIn('Wine i3')).toBeNull();
 });
 
 test('the edit dialog sends the shop link with the other fields', async () => {
