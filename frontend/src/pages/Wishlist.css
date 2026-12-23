@@ -161,18 +161,13 @@
   display: block;
 }
 
+/* No photo: the drawn bottle (components/BottlePlaceholder). */
 .wishlist-wine-placeholder {
+  display: flex;
+  justify-content: center;
   width: 52px;
   height: 74px;
-  border-radius: var(--radius-sm);
 }
-
-.wishlist-wine-placeholder.red    { background: var(--wine-red); }
-.wishlist-wine-placeholder.white  { background: var(--wine-white); }
-.wishlist-wine-placeholder.rosé   { background: var(--wine-rose); }
-.wishlist-wine-placeholder.sparkling { background: var(--wine-sparkling); }
-.wishlist-wine-placeholder.dessert { background: var(--wine-dessert); }
-.wishlist-wine-placeholder.fortified { background: var(--wine-fortified); }
 
 .wishlist-item-body {
   grid-column: 2;
