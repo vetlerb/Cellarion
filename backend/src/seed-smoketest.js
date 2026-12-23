@@ -26,7 +26,8 @@
  *     cabinet whose top shelf has a bottle lying across the front, with zones
  *     on its top two shelves
  *   "Empty Cellar": no racks and no bottles, for the empty states
- *   3 wishlist items
+ *   5 wishlist items: three wines (the Barolo with a photo), a cider that is
+ *     not wine and a private draft (neither has a public wine page)
  *   a year of monthly value snapshots, so the value chart on Statistics has
  *     a line (one month per point, both cellars with bottles)
  *   a wine list (automatic) and a pick list with one bottle picked
@@ -786,6 +787,22 @@ async function seed() {
   }
 
   await seedExtras({ user, admin, wines, demo, second });
+
+  // The two kinds of wishlist entry whose wine has no public page: a drink
+  // that is not wine, and a private draft (made in seedExtras). And a photo
+  // on the Barolo, so the list shows one card with a picture.
+  const ciderKey = generateWineKey('Orchard Reserve Dry Cider', 'Harrowby Mill', '');
+  const cider = await findOrCreate(WineDefinition, { normalizedKey: ciderKey }, {
+    name: 'Orchard Reserve Dry Cider', producer: 'Harrowby Mill', country: countries.FR._id, type: 'sparkling',
+    nonWine: true, normalizedKey: ciderKey, createdBy: admin._id,
+  }, 'Not wine: Harrowby Mill Orchard Reserve Dry Cider');
+  const draft = await WineDefinition.findOne({ createdBy: user._id, draft: true, name: 'Langhe Nebbiolo' });
+  for (const w of [cider, draft].filter(Boolean)) {
+    await findOrCreate(WishlistItem, { user: user._id, wineDefinition: w._id },
+      { user: user._id, wineDefinition: w._id, priority: 'low' }, `Wishlist: ${w.name}`);
+  }
+  await WineDefinition.updateOne({ _id: wines.barolo._id, image: { $in: [null, ''] } },
+    { $set: { image: '/api/uploads/processed/smoke-barolo-front.png' } });
 
   const searchService = require('./services/search');
   await searchService.initialize();
