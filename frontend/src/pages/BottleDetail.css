@@ -803,6 +803,11 @@
   gap: 0.4rem;
 }
 
+/* The column would stretch the badge to its full width. */
+.bd-maturity-pending > .badge {
+  align-self: flex-start;
+}
+
 .bd-maturity-note {
   font: var(--text-meta);
   color: var(--color-text-muted);
@@ -1261,6 +1266,7 @@
 /* Compact pill that opens the price-tracking popup, inside the Price Evolution section */
 .price-tracking-trigger {
   display: inline-flex;
+  align-self: flex-start; /* as wide as its text in the vintage page's column too */
   align-items: center;
   gap: 0.4rem;
   margin-top: 0.75rem;
