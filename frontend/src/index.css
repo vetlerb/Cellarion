@@ -65,6 +65,9 @@
   --color-info: #2E6B9E;
   --color-info-bg: #EBF3FA;
   --color-info-border: #C0D8EE;
+  --color-drank: #7D3C98;
+  --color-drank-bg: #F6EFF9;
+  --color-drank-border: #DEC9E8;
 
   /* Status pills: one colour per meaning, on every page. Waiting on someone,
      being worked on, done, rejected or failed, and neutral (draft, withdrawn,
@@ -272,6 +275,9 @@
   --color-info: #7aade0;
   --color-info-bg: #14202d;
   --color-info-border: #1e3a5a;
+  --color-drank: #c07ad0;
+  --color-drank-bg: #2a142d;
+  --color-drank-border: #5a2060;
 
   --status-waiting-bg: var(--color-warning-bg);
   --status-waiting-text: var(--color-warning);
