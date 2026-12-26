@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import './CellarNav.css';
@@ -17,6 +18,20 @@ import './CellarNav.css';
 function CellarNav({ cellarId, active, children }) {
   const { t } = useTranslation();
 
+  // On a phone the strip is wider than the screen. A tab that is not fully in
+  // view is centred, so the page's own tab shows and so do its neighbours. Only
+  // the strip moves: scrollIntoView could move the page as well.
+  const navRef = useRef(null);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const tab = nav?.querySelector('[aria-current="page"]');
+    if (!tab) return;
+    const strip = nav.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    if (box.left >= strip.left && box.right <= strip.right) return;
+    nav.scrollLeft += box.left - strip.left - (strip.width - box.width) / 2;
+  }, [active]);
+
   const views = [
     ...(children ? [] : [
       { key: 'bottles', to: `/cellars/${cellarId}`, label: t('cellarDetail.tabBottles') },
@@ -29,7 +44,7 @@ function CellarNav({ cellarId, active, children }) {
   ];
 
   return (
-    <nav className="cellar-nav" aria-label={t('cellarNav.aria', 'Cellar views')}>
+    <nav ref={navRef} className="cellar-nav" aria-label={t('cellarNav.aria', 'Cellar views')}>
       {children}
       {views.map(v => (
         <Link
