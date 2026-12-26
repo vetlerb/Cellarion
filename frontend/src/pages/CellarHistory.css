@@ -36,9 +36,9 @@
 }
 
 /* ── Search + filter bar (shared pattern with CellarDetail) ── */
-.history-search-row {
-  display: flex;
-  gap: 0.5rem;
+/* Both classes, so the margin wins over .search-row's in CellarDetail.css
+   whichever of the two files the browser loaded last. */
+.search-row.history-search-row {
   margin: 1rem 0 0.5rem;
 }
 
