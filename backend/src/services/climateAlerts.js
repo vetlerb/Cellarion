@@ -39,11 +39,22 @@ function boundsFor(type, cfg) {
 }
 
 // One decimal at most, in the locale of the sentence it goes into ("18.5",
-// "18,5"); en-GB reads as before ("18", "18.5").
-const fmt = (v, locale = 'en-GB') => Number(v).toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false });
+// "18,5"). toFixed does the rounding (1.45 is 1.4, not 1.5), and + 0 turns a
+// small negative's -0 into 0.
+const fmt = (v, locale) => (Number.parseFloat(Number(v).toFixed(1)) + 0)
+  .toLocaleString(locale, { maximumFractionDigits: 1, useGrouping: false });
 
-const ALERT = 'notifications.climate.alert.message';
-const RECOVERED = 'notifications.climate.recovered.message';
+// The text of one alert or recovery, written once the owner's language is known.
+const writer = (kind, cellarName, channel, type, unit, numbers) => (language) => {
+  const t = tFor(language);
+  const messageKey = `notifications.climate.${kind}.message`;
+  const locale = localeFor(language, messageKey);
+  const values = Object.fromEntries(Object.entries(numbers).map(([k, v]) => [k, fmt(v, locale)]));
+  return {
+    title: t(`notifications.climate.${kind}.title`, { cellar: cellarName }),
+    message: t(messageKey, { channel, reading: t(`notifications.climate.readings.${type}`), unit, ...values }),
+  };
+};
 
 /**
  * Evaluate all channels of a device against its cellar's thresholds.
@@ -52,12 +63,11 @@ const RECOVERED = 'notifications.climate.recovered.message';
  * @param {object} device — ClimateDevice doc (channels get mutated)
  * @param {object|null} cellar — the assigned Cellar (or null when unassigned)
  * @param {Date} [now]
- * @param {string} [language] — the owner's preferences.language; English when unset
- * @returns {Array<{type, title, message}>} notifications for the device owner
+ * @returns {Array<{type, write}>} notifications for the device owner; write(language)
+ *   gives { title, message }, so the owner's language is only needed when there is one
  */
-function evaluateDeviceAlerts(device, cellar, now = new Date(), language) {
+function evaluateDeviceAlerts(device, cellar, now = new Date()) {
   const cfg = effectiveClimateConfig(cellar);
-  const t = tFor(language);
   const notifications = [];
 
   // No cellar assigned, or alerts off: clear transient state so re-enabling
@@ -96,14 +106,9 @@ function evaluateDeviceAlerts(device, cellar, now = new Date(), language) {
         ch.alertState = 'breached';
         if (!ch.lastAlertAt || now.getTime() - new Date(ch.lastAlertAt).getTime() >= COOLDOWN_MS) {
           ch.lastAlertAt = now;
-          const locale = localeFor(language, ALERT);
           notifications.push({
             type: 'climate_alert',
-            title: t('notifications.climate.alert.title', { cellar: cellar.name }),
-            message: t(ALERT, {
-              channel: name, reading: t(`notifications.climate.readings.${ch.type}`), unit,
-              value: fmt(ch.lastValue, locale), min: fmt(min, locale), max: fmt(max, locale),
-            }),
+            write: writer('alert', cellar.name, name, ch.type, unit, { value: ch.lastValue, min, max }),
           });
         }
       }
@@ -115,11 +120,7 @@ function evaluateDeviceAlerts(device, cellar, now = new Date(), language) {
         if (episodeNotified) {
           notifications.push({
             type: 'climate_recovered',
-            title: t('notifications.climate.recovered.title', { cellar: cellar.name }),
-            message: t(RECOVERED, {
-              channel: name, reading: t(`notifications.climate.readings.${ch.type}`), unit,
-              value: fmt(ch.lastValue, localeFor(language, RECOVERED)),
-            }),
+            write: writer('recovered', cellar.name, name, ch.type, unit, { value: ch.lastValue }),
           });
         }
       }

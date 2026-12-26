@@ -20,7 +20,6 @@ const WineDefinition = require('../models/WineDefinition');
 const { getOrCreateDailySnapshot } = require('../utils/exchangeRates');
 const { createNotification } = require('./notifications');
 const { tForUsers } = require('./recipientLanguage');
-const { tFor } = require('../utils/serverI18n');
 const { logAudit, logger } = require('./audit');
 const { stripHtml } = require('../utils/sanitize');
 const { parseAndValidateVintage } = require('../utils/validation');
@@ -160,7 +159,7 @@ function notifyPriceRequesters({ wineId, vintage, entry, wine }) {
     .lean()
     .then(async (request) => {
       if (!request?.requesters?.length) return;
-      const tOf = await tForUsers(request.requesters.map((r) => r.user)).catch(() => () => tFor('en'));
+      const tOf = await tForUsers(request.requesters.map((r) => r.user));
       for (const r of request.requesters) {
         const t = tOf(r.user);
         const label = wineLabel(request.wineDefinition || wine, t('notifications.cellar.priceTracked.someWine'));
@@ -266,9 +265,8 @@ async function declinePriceRequest({ request, reason, actorId, req, via }) {
     skipCreated,
   };
 
-  // Each requester reads it in their own language. A failed lookup must not
-  // fail the decline: they are told in English.
-  const tOf = await tForUsers(prev.requesters.map((r) => r.user)).catch(() => () => tFor('en'));
+  // Each requester reads it in their own language (English if the lookup fails).
+  const tOf = await tForUsers(prev.requesters.map((r) => r.user));
   // Best-effort, like the "price added" notifications: delivery never blocks the decline.
   Promise.allSettled(prev.requesters.map((r) => {
     const t = tOf(r.user);

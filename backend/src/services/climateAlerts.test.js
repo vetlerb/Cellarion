@@ -69,8 +69,8 @@ describe('evaluateDeviceAlerts — sustain before alerting', () => {
     const notifs = evaluateDeviceAlerts(device([ch]), cellar(), now);
     expect(notifs).toHaveLength(1);
     expect(notifs[0].type).toBe('climate_alert');
-    expect(notifs[0].message).toContain('18');
-    expect(notifs[0].message).toContain('8–16');
+    expect(notifs[0].write().message).toContain('18');
+    expect(notifs[0].write().message).toContain('8–16');
     expect(ch.alertState).toBe('breached');
     expect(ch.lastAlertAt).toEqual(now);
 
@@ -91,8 +91,8 @@ describe('evaluateDeviceAlerts — sustain before alerting', () => {
     const ch = channel({ key: 'ambient', type: 'humidity', lastValue: 90, breachedSince: T0 });
     const notifs = evaluateDeviceAlerts(device([ch]), cellar(), at(SUSTAIN_MS));
     expect(notifs).toHaveLength(1);
-    expect(notifs[0].message).toContain('45–80');
-    expect(notifs[0].message).toContain('%');
+    expect(notifs[0].write().message).toContain('45–80');
+    expect(notifs[0].write().message).toContain('%');
   });
 });
 
@@ -141,6 +141,21 @@ describe('evaluateDeviceAlerts — recovery', () => {
   });
 });
 
+describe('evaluateDeviceAlerts — the numbers in the text', () => {
+  const alertFor = (value) => evaluateDeviceAlerts(
+    device([channel({ lastValue: value, breachedSince: T0 })]), cellar({ tempMin: 8, tempMax: 16 }), at(SUSTAIN_MS),
+  )[0].write().message;
+
+  test.each([
+    [1.45, 'is 1.4 °C'],
+    [-0.04, 'is 0 °C'],
+    [18, 'is 18 °C'],
+    [18.55, 'is 18.6 °C'],
+  ])('%p reads "%s"', (value, text) => {
+    expect(alertFor(value)).toContain(text);
+  });
+});
+
 describe('evaluateDeviceAlerts — gates', () => {
   test('alertsEnabled: false clears transient state and never notifies', () => {
     const ch = channel({ lastValue: 30, alertState: 'breached', breachedSince: T0, lastAlertAt: T0 });
@@ -166,6 +181,6 @@ describe('evaluateDeviceAlerts — gates', () => {
   test('channel labels are preferred over keys in messages', () => {
     const ch = channel({ label: 'Top shelf', lastValue: 18, breachedSince: at(-SUSTAIN_MS) });
     const notifs = evaluateDeviceAlerts(device([ch]), cellar(), T0);
-    expect(notifs[0].message).toContain('Top shelf');
+    expect(notifs[0].write().message).toContain('Top shelf');
   });
 });
