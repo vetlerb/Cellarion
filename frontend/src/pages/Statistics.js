@@ -7,7 +7,7 @@ import { BottleWine, Calendar, CircleCheck, Coins, Gift, Globe, Star, TrendingDo
 import Icon from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import { getValueHistory } from '../api/stats';
-import { TYPE_COLORS, COUNTRY_COLORS, GRAPE_COLORS, fmt, fmtRating, fmtCurrency, filteredBottlesUrl } from '../components/charts/chartHelpers';
+import { TYPE_COLORS, COUNTRY_COLORS, grapeColours, fmt, fmtRating, fmtCurrency, filteredBottlesUrl } from '../components/charts/chartHelpers';
 import scrollBelowNavbar from '../utils/scrollBelowNavbar';
 import DonutChart from '../components/charts/DonutChart';
 import HBarChart from '../components/charts/HBarChart';
@@ -421,7 +421,7 @@ function Statistics() {
           <h2 className="stats-card-title">{t('statistics.sections.topGrapeVarieties')}</h2>
           <HBarChart
             data={byGrape}
-            colors={GRAPE_COLORS}
+            colors={grapeColours(byGrape)}
             onItemClick={(item) => goWithFilter({ grapes: item.name })}
           />
         </div>

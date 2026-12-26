@@ -80,6 +80,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
   const byCountry     = {}; // name → { count, code }
   const byRegion      = {};
   const byGrape       = {};
+  const grapeColour   = {}; // name → 'Red' | 'White' (the taxonomy's skin colour)
   const byVintage     = {};
   const byRating      = emptyBands();
   const byBottleSize  = {};
@@ -122,6 +123,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     for (const g of (wd?.grapes || [])) {
       const gn = g.name || 'Unknown';
       byGrape[gn] = (byGrape[gn] || 0) + 1;
+      if (g.color && !grapeColour[gn]) grapeColour[gn] = g.color;
     }
 
     if (wd?.producer) byProducer[wd.producer] = (byProducer[wd.producer] || 0) + 1;
@@ -433,7 +435,7 @@ async function computeOverview({ activeBottles, consumedBottles, cellars, target
     byType,
     byCountry: Object.entries(byCountry).sort((a, b) => b[1].count - a[1].count).map(([name, d]) => ({ name, count: d.count, code: d.code })),
     byRegion:  sortDesc(byRegion),
-    byGrape:   sortDesc(byGrape),
+    byGrape:   sortDesc(byGrape).map((g) => ({ ...g, color: grapeColour[g.name] || null })),
     byVintage: [
       ...Object.entries(byVintage).filter(([y]) => y !== 'NV').sort((a, b) => parseInt(a[0], 10) - parseInt(b[0], 10)).map(([year, count]) => ({ year, count })),
       ...(byVintage['NV'] ? [{ year: 'NV', count: byVintage['NV'] }] : []),
