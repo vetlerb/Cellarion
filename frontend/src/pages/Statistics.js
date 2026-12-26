@@ -3,7 +3,7 @@ import { lazy } from '../utils/lazyWithReload';
 import { friendlyError, httpError } from '../utils/friendlyError';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { BottleWine, Calendar, CircleCheck, Coins, Gift, Globe, Star, TrendingDown, Wallet, Wine } from 'lucide-react';
+import { BottleWine, Calendar, CircleCheck, Coins, Gift, Globe, PanelsTopLeft, Star, TrendingDown, Wallet, Wine } from 'lucide-react';
 import Icon from '../components/Icon';
 import { useAuth } from '../contexts/AuthContext';
 import { getValueHistory } from '../api/stats';
@@ -32,8 +32,6 @@ import ValueOverTimeChart from '../components/ValueOverTimeChart';
 import YearInWineEntry from '../components/yearInWine/YearInWineEntry';
 import useTaxonomyNames from '../hooks/useTaxonomyNames';
 import { taxonomyName } from '../utils/taxonomyName';
-import Icon from '../components/Icon';
-import { PanelsTopLeft } from 'lucide-react';
 import './Statistics.css';
 
 // Lazy-loaded: pulls in react-simple-maps + a 108 KB world-atlas topojson, and
