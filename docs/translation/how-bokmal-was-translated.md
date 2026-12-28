@@ -15,15 +15,18 @@ The Norwegian sources named here, Vinmonopolet and Språkrådet, are examples. F
 - [ ] Ground domain terms in an authoritative local source (for wine, the national retailer or a wine glossary; for Bokmål, Vinmonopolet)
 - [ ] Find your language's official norms and plain-language advice (for Bokmål, Språkrådet) and use them as the basis for the language review
 - [ ] Split the work into packages by feature, most visible first, admin last
-- [ ] Always start from the latest Weblate download, never only from GitHub
-- [ ] Per package: draft, reuse identical strings, run a language review, review as a table, then upload
+- [ ] Always start from what is in Weblate now (a download or the API), never only from GitHub
+- [ ] Per package: draft, reuse identical strings, run a language review and a check against the wine vocabulary, review as a table, then upload
+- [ ] After each upload, check that every string landed as you wrote it
 - [ ] Read every string yourself before it goes into Weblate
 - [ ] Check the package in the running app with the language preview
 - [ ] Send source issues to the maintainer in small batches as you find them
 
 ## Summary
 
-The short version: one translator did the translation, with Claude as a drafting and consistency assistant. Before translating in volume, the key terms and the style were fixed in a shared glossary and style guide. The app was then translated in 16 planned packages of roughly 100 to 360 strings, every draft was reviewed by hand, and finished packages were uploaded to Weblate as JSON. About 4,540 strings count towards 100%, plus around 900 admin and moderation strings that don't.
+The short version: one translator did the translation, with Claude as a drafting and consistency assistant. Before translating in volume, the key terms and the style were fixed in a shared glossary and style guide. The app was then translated in 16 planned packages of roughly 100 to 360 strings. New strings were later handled in smaller packages of 30 to 125, 52 packages in all by the end of December 2026. Every draft was reviewed by hand, and finished packages went into Weblate as JSON, first uploaded by hand and later through the Weblate API. Around 1,000 admin and moderation strings don't count towards the percentage and were left for last.
+
+Besides the app itself, the Weblate project has components for server notifications, region names and two word lists, Flavours and Food pairings. They follow the same routine, with the extra sources described under [Word lists](#word-lists-flavours-and-food-pairings).
 
 The translator read and owns every string. Claude's suggestions were treated as machine drafts, and nothing went into Weblate without being read first.
 
@@ -34,16 +37,18 @@ The translator read and owns every string. Claude's suggestions were treated as 
     - Terms: wine vocabulary grounded in established usage, for Bokmål mainly the glossary of Vinmonopolet, the state-owned retail monopoly for wine and spirits in Norway, whose product pages most Norwegian wine drinkers know, and app vocabulary chosen once and used everywhere. Each core term notes how many source strings it appears in, to show which choices mattered most (cellar: 414 strings, rack: 204).
     - A table of rejected alternatives, so settled questions don't get reopened by accident.
 2. **Plan the work in packages.** The source file's sections were grouped into 16 packages by feature (wine page, pick lists, statistics, community, import and so on), ordered by how visible they are to users. Admin and moderation strings, which don't count towards the percentage, came last. The plan included milestones, for example "after package 7, Bokmål is at about 57%".
-3. **Get the source strings straight from the repository.** The English source and the existing Bokmål were read from `frontend/src/locales` with a shallow git checkout. The latest JSON downloaded from Weblate was always the base, since it can contain edits made directly in Weblate.
+3. **Get the strings from Weblate.** At first the English source and the existing Bokmål were read from `frontend/src/locales` with a shallow git checkout, on top of the latest JSON downloaded from Weblate. Later the files came straight from the Weblate API (`/api/translations/cellarion/<component>/<language>/file/`), which always has the edits made directly in Weblate. A shallow checkout of the repository was still used to read the code.
 4. **Draft a package with Claude.** For each package Claude:
     - reused existing Norwegian text for any string with exactly the same English source, so the app says the same thing everywhere;
     - applied the glossary and style guide;
     - read the app's source code when it was unclear where a string appears or what a placeholder becomes;
     - kept placeholders, plural keys (`_one`, `_other`, `_zero`) and product names intact.
-5. **Run a separate language review.** A second pass checked every draft against the norms and plain-language advice of the language authority, for Bokmål Språkrådet (the Language Council of Norway, which sets the official spelling and grammar standards for Bokmål and Nynorsk), catching anglicisms in particular.
+5. **Run a separate language review.** A second pass checked every draft against the norms and plain-language advice of the language authority, for Bokmål Språkrådet (the Language Council of Norway, which sets the official spelling and grammar standards for Bokmål and Nynorsk), catching anglicisms in particular. A third pass checked the wine words against Vinmonopolet. Saying in the review which passes were done, every time, kept a skipped pass from going unnoticed.
 6. **Review as a table.** Each package was shown as a table with the English source and the Norwegian draft side by side, numbered as in Weblate's "All strings" view. New term choices and deliberate deviations from the English were listed under the table.
 7. **Decide, then record.** New terms were proposed and only added to the glossary once the translator had decided. New rules went into a "rules from the translation" section.
-8. **Merge into the JSON and upload.** Approved strings were merged into the Weblate JSON in source order, with checks that no keys disappeared and that placeholders matched the source. The file was uploaded to Weblate, and the work plan's "done" line was updated.
+8. **Upload and check.** Approved strings were put in a JSON file in source order, with a check that placeholders matched the source. At first the translator merged them into the full Weblate file and uploaded it by hand. Later Claude uploaded a partial file with only the new keys through the Weblate API, once the translator had approved the package (`method=translate`, `conflicts=replace-translated`). After each upload the file was fetched again to check that every string had landed as written, and the work plan's "done" line was updated.
+    - Weblate can re-add leading spaces that are in the source string. When the source itself is wrong, report it upstream instead of fighting it in Weblate.
+    - Weblate sometimes answers `repository-locked` for a minute or two while it syncs. Check that what you fetched is the real file and not an error message before you build on it.
 9. **Report source problems upstream.** Problems that can't be fixed in Weblate (hard-coded English, missing plural forms, number formatting tied to the browser locale) were collected in an "open issues" list for the maintainer.
 
 ## Examples
@@ -68,6 +73,19 @@ And a review table for a package. The rows are illustrative and the numbers are 
 
 Under the table: no. 13 drops the exclamation mark and no. 15 drops "please", both following the style guide. No. 14 spells out "én" in the singular, which reads better in Norwegian. In Weblate, no. 14 is two keys, `_one` and `_other`; the table shows them on one row to save space.
 
+## Word lists: flavours and food pairings
+
+The Flavours (about 400 aromas) and Food pairings (about 500 dishes and ingredients) components are flat lists where the key is the English word itself. They need different sources from the app strings:
+
+- **Aromas:** the aroma groups and glossary of the national wine retailer, for Bokmål [Vinmonopolet's](https://www.vinmonopolet.no/fag/artikler/slik-smaker-du-vin) (blackcurrant is «solbær», pencil shavings «blyantspiss», chalk «kalk»). Use their words first, even where a literal translation would also work.
+- **Food:** the national food composition table for the names of meat, fish and shellfish, for Bokmål [Matvaretabellen](https://www.matvaretabellen.no/).
+- **Spelling:** the official dictionary, for Bokmål [Bokmålsordboka](https://ordbokene.no/), which also has an API.
+- **Names without a local equivalent** stay as they are: cheeses and dishes such as comté, osso buco or coq au vin.
+- **Watch false friends:** in Norwegian «geitost» is brown cheese, so goat cheese became «geitemelksost».
+- **Another language's list is support, not an answer.** The Swedish list helped show what an entry meant, but was never copied.
+
+Packages of about 100 entries worked well, with the 20 least certain choices listed separately for the translator to look at first.
+
 ## What worked well
 
 - **Conventions decided early.** The core terms and style rules were settled in one session before most of the volume was translated. That made every later package faster, because the hard choices were already made.
@@ -91,7 +109,7 @@ Under the table: no. 13 drops the exclamation mark and no. 15 drops "please", bo
 
 ## Keeping it up to date
 
-The translation is never finished, because the app keeps getting new strings. They show up as untranslated in Weblate. The same routine works for them in smaller batches: check Weblate regularly, draft against the glossary, review, and add any new terms to the glossary before they are used.
+The translation is never finished, because the app keeps getting new strings. They show up as untranslated in Weblate. The same routine works for them in smaller batches: check Weblate regularly, draft against the glossary, review, and add any new terms to the glossary before they are used. The API answers the status of each component (`/api/translations/cellarion/<component>/<language>/`), so a quick check for new strings takes seconds.
 
 ## Setting this up with an AI assistant
 
