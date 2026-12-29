@@ -555,7 +555,7 @@ function PersonalDataCard({ apiFetch, bottleId, currentUserId, wineId, vintage, 
   const hasEntries = bottleEntries.length > 0 || data.wineEntries.length > 0;
 
   return (
-    <div className="card pd-card" style={{ padding: '1rem 1.25rem' }}>
+    <div className="card pd-card">
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <h2 className="pd-card__title">
           {t('personalData.title', 'Your wine data')}

@@ -86,6 +86,28 @@
   padding-bottom: 1rem;
 }
 
+/* Folded, every card is one row of the same height with its title in the
+   middle, whatever the row holds (a badge, a button) and whatever space it
+   keeps to the content below it. */
+.wp-page .cblock--collapsed > .card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 4rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.wp-page .cblock--collapsed > .card > :first-child,
+.wp-page .cblock--nested.cblock--collapsed > .card > :first-child > :first-child {
+  margin-bottom: 0;
+}
+
+/* The fold button on the middle of that row; it stays there when unfolded. */
+.wp-page .cblock > .cblock-toggle {
+  top: 1.05rem;
+}
+
 .wp-page .cvt-table tr > :first-child {
   padding-left: 1.25rem;
 }
