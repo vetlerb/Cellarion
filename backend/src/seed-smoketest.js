@@ -709,6 +709,13 @@ async function seed() {
     { $set: { 'aiProfile.source': 'curator' } });
   if (cur.modifiedCount) console.log('  Curator profile: Châteauneuf-du-Pape La Crau');
 
+  // The same wine assessed on five steps, on the steps with the longest words
+  // ("Medium(−) tannin"), so the drawn structure shows labels of uneven length.
+  const lev = await WineDefinition.updateOne(
+    { _id: wines.cdp._id, 'aiProfile.tanninLevel': null },
+    { $set: { 'aiProfile.bodyLevel': 4, 'aiProfile.tanninLevel': 2, 'aiProfile.acidityLevel': 4, 'aiProfile.sweetnessLevel': 1 } });
+  if (lev.modifiedCount) console.log('  Five-step structure: Châteauneuf-du-Pape La Crau');
+
   // The two demo wines get a tasting profile too, if they have none.
   const demoProfiles = {
     'Château Margaux': profile('full', 'high', 'medium', 'dry',
