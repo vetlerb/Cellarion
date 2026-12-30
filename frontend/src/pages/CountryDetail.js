@@ -71,7 +71,7 @@ export default function CountryDetail() {
   return wrap(
     <div className="taxonomy-page">
       <SEOHead
-        title={t('taxonomy.seoTitle', '{{name}} wines — Cellarion', { name: country.name })}
+        title={t('taxonomy.seoTitle', '{{name}} wines — Cellarion', { name: taxonomyName(country, taxonomyNames) })}
         description={metaDescription}
         path={`/countries/${country.slug}`}
         jsonLd={jsonLd}
